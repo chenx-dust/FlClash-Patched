@@ -207,6 +207,8 @@ class ProfileItem extends ConsumerWidget {
     final appLocalizations = context.appLocalizations;
     final res = await dialogs.showMessage(
       title: appLocalizations.tip,
+      confirmText: appLocalizations.delete,
+      destructive: true,
       message: TextSpan(
         text: appLocalizations.deleteTip(appLocalizations.profile),
       ),
@@ -443,8 +445,8 @@ class ProfileItem extends ConsumerWidget {
               minVerticalPadding: 12,
               padding: const EdgeInsets.only(left: 16, right: 6),
               trailing: SizedBox(
-                height: 40,
-                width: 40,
+                height: 48,
+                width: 48,
                 child: Consumer(
                   builder: (context, ref, _) {
                     final isUpdating = ref.watch(
@@ -453,20 +455,17 @@ class ProfileItem extends ConsumerWidget {
                     return FadeThroughBox(
                       alignment: Alignment.center,
                       child: isUpdating
-                          ? const Padding(
+                          ? const Center(
                               key: ValueKey('loading'),
-                              padding: EdgeInsets.all(8),
-                              child: CommonCircleLoading(),
+                              child: SizedBox.square(
+                                dimension: 24,
+                                child: CommonCircleLoading(),
+                              ),
                             )
                           : Builder(
                               builder: (buttonContext) {
                                 menuButtonContext = buttonContext;
                                 return IconButton(
-                                  style: IconButton.styleFrom(
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    visualDensity: VisualDensity.standard,
-                                  ),
                                   tooltip: context.appLocalizations.more,
                                   onPressed: () {
                                     open(targetContext: buttonContext);
@@ -600,26 +599,28 @@ class _ReorderableProfilesSheetState
           tooltip: context.appLocalizations.save,
         ),
       ],
-      body: Padding(
-        padding: const EdgeInsets.only(bottom: 32),
-        child: ReorderableListView.builder(
-          buildDefaultDragHandles: false,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-          ).copyWith(top: context.sheetTopPadding),
-          proxyDecorator: (child, index, animation) {
-            return commonProxyDecorator(_buildItem(index), index, animation);
-          },
-          onReorderItem: (oldIndex, newIndex) {
-            setState(() {
-              profiles = profiles.copyAndReorder(oldIndex, newIndex);
-            });
-          },
-          itemBuilder: (_, index) {
-            return _buildItem(index);
-          },
-          itemCount: profiles.length,
+      body: ReorderableListView.builder(
+        buildDefaultDragHandles: false,
+        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+          top: context.sheetTopPadding,
+          bottom:
+              32 +
+              (SheetProvider.of(context)?.type == SheetType.bottomSheet
+                  ? 0.0
+                  : MediaQuery.paddingOf(context).bottom),
         ),
+        proxyDecorator: (child, index, animation) {
+          return commonProxyDecorator(_buildItem(index), index, animation);
+        },
+        onReorderItem: (oldIndex, newIndex) {
+          setState(() {
+            profiles = profiles.copyAndReorder(oldIndex, newIndex);
+          });
+        },
+        itemBuilder: (_, index) {
+          return _buildItem(index);
+        },
+        itemCount: profiles.length,
       ),
       title: appLocalizations.profilesSort,
     );

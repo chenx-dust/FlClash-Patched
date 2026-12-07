@@ -107,69 +107,74 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
           onPressed: () {
             _core.requestGc();
           },
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Stack(
             children: [
-              Container(
-                height: globalState.measure.titleMediumHeight + 12,
-                padding: baseInfoEdgeInsets.copyWith(bottom: 0),
-                child: Row(
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
-                    Icon(Symbols.memory, color: titleColor),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      flex: 1,
-                      child: TooltipText(
-                        text: Text(
-                          appLocalizations.memoryInfo,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: titleStyle,
+              Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    height: globalState.measure.titleMediumHeight + 12,
+                    padding: baseInfoEdgeInsets.copyWith(bottom: 0),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.max,
+                      children: [
+                        Icon(Symbols.memory, color: titleColor),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          flex: 1,
+                          child: TooltipText(
+                            text: Text(
+                              appLocalizations.memoryInfo,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: titleStyle,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 28),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    AspectRatio(
-                      aspectRatio: 1,
-                      child: ExcludeFocus(
-                        child: IconButton(
-                          tooltip: appLocalizations.details(
-                            appLocalizations.memoryInfo,
-                          ),
-                          padding: EdgeInsets.zero,
-                          onPressed: _showDetails,
-                          icon: Icon(
-                            Symbols.info,
-                            size: 16.ap,
-                            color: titleColor,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: baseInfoEdgeInsets.copyWith(top: 0),
-                child: SizedBox(
-                  height: globalState.measure.bodyMediumHeight + 2,
-                  child: ValueListenableBuilder(
-                    valueListenable: _memoryStateNotifier,
-                    builder: (_, memory, _) {
-                      return FadeThroughBox(
-                        child: TooltipText(
-                          text: Text(
-                            _formatMemory(memory.data?.total ?? 0),
-                            style: context.textTheme.bodyMedium?.toLight
-                                .adjustSize(1),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      );
-                    },
                   ),
+                  Container(
+                    padding: baseInfoEdgeInsets.copyWith(top: 0),
+                    child: SizedBox(
+                      height: globalState.measure.bodyMediumHeight + 2,
+                      child: ValueListenableBuilder(
+                        valueListenable: _memoryStateNotifier,
+                        builder: (_, memory, _) {
+                          return FadeThroughBox(
+                            child: TooltipText(
+                              text: Text(
+                                _formatMemory(memory.data?.total ?? 0),
+                                style: context.textTheme.bodyMedium?.toLight
+                                    .adjustSize(1),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Positioned(
+                top: 0,
+                right: 0,
+                child: IconButton(
+                  tooltip: appLocalizations.details(
+                    appLocalizations.memoryInfo,
+                  ),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                  onPressed: _showDetails,
+                  icon: Icon(Symbols.info, size: 16.ap, color: titleColor),
                 ),
               ),
             ],
@@ -336,8 +341,10 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
                                 ),
                                 TweenAnimationBuilder<double>(
                                   tween: Tween(end: _showReleased ? 1 : 0),
-                                  duration: commonDuration,
-                                  curve: Curves.easeInOutCubic,
+                                  duration: context.motionDuration(
+                                    commonDuration,
+                                  ),
+                                  curve: Easing.standard,
                                   builder: (context, value, child) {
                                     return ClipRect(
                                       child: Align(
@@ -378,7 +385,7 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
               const SizedBox(height: 12),
               for (final item in items)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  padding: EdgeInsets.symmetric(vertical: item.dashed ? 0 : 6),
                   child: Row(
                     children: [
                       SizedBox(
@@ -417,28 +424,27 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
                                 style: context.textTheme.bodyMedium,
                               ),
                             ),
-                            if (item.dashed) ...[
-                              const SizedBox(width: 4),
-                              SizedBox.square(
-                                dimension: 24.ap,
-                                child: IconButton(
-                                  tooltip: _showReleased
-                                      ? l10n.hide
-                                      : l10n.show,
-                                  padding: EdgeInsets.zero,
-                                  onPressed: () => setState(
-                                    () => _showReleased = !_showReleased,
-                                  ),
-                                  icon: Icon(
-                                    _showReleased
-                                        ? Symbols.visibility
-                                        : Symbols.visibility_off,
-                                    size: 16.ap,
-                                    color: colors.onSurfaceVariant,
-                                  ),
+                            if (item.dashed)
+                              IconButton(
+                                tooltip: _showReleased ? l10n.hide : l10n.show,
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                style: IconButton.styleFrom(
+                                  tapTargetSize: MaterialTapTargetSize.padded,
+                                ),
+                                onPressed: () => setState(
+                                  () => _showReleased = !_showReleased,
+                                ),
+                                icon: Icon(
+                                  _showReleased
+                                      ? Symbols.visibility
+                                      : Symbols.visibility_off,
+                                  size: 18,
+                                  color: colors.onSurfaceVariant,
                                 ),
                               ),
-                            ],
                           ],
                         ),
                       ),

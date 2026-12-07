@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/overwrite/rule.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/network.dart';
 import 'package:fl_clash/views/connection/requests.dart';
+import 'package:fl_clash/views/dashboard/widgets/start_button.dart';
 import 'package:fl_clash/views/developer.dart';
 import 'package:fl_clash/views/dns_queries.dart';
 import 'package:fl_clash/views/logs.dart';
@@ -466,6 +469,214 @@ void main() {
       await verifyView(const LogsView());
       await verifyView(const DnsQueriesView());
       await verifyView(const RequestsView());
+    },
+  );
+
+  testWidgets(
+    'StartButton exposes Start/Stop tooltip and excludes stopped runtime semantics',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWithValue([
+            const Profile(id: 1, autoUpdateDuration: Duration.zero),
+          ]),
+          suspendProvider.overrideWithValue(false),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            includeNavigatorKey: false,
+            setTheme: false,
+            homeBuilder: (child) => Scaffold(floatingActionButton: child),
+            child: const StartButton(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final l10n = tester.element(find.byType(StartButton)).appLocalizations;
+      var fab = tester.widget<FloatingActionButton>(
+        find.byType(FloatingActionButton),
+      );
+      expect(fab.tooltip, l10n.start);
+      final stoppedExclude = tester.widget<ExcludeSemantics>(
+        find.ancestor(
+          of: find.byType(RunTimeText),
+          matching: find.byType(ExcludeSemantics),
+        ),
+      );
+      expect(stoppedExclude.excluding, isTrue);
+
+      container.read(runTimeProvider.notifier).value = 1000;
+      await tester.pump();
+
+      fab = tester.widget<FloatingActionButton>(
+        find.byType(FloatingActionButton),
+      );
+      expect(fab.tooltip, l10n.stop);
+      final runningExclude = tester.widget<ExcludeSemantics>(
+        find.ancestor(
+          of: find.byType(RunTimeText),
+          matching: find.byType(ExcludeSemantics),
+        ),
+      );
+      expect(runningExclude.excluding, isFalse);
+    },
+  );
+
+  testWidgets('CommonFloatingActionButton retains tooltip when collapsed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      TestApp(
+        child: Scaffold(
+          floatingActionButton: CommonScaffoldFabExtendedProvider(
+            isExtended: false,
+            child: CommonFloatingActionButton(
+              onPressed: () {},
+              icon: const Icon(Symbols.add),
+              label: 'Add Item',
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final fab = tester.widget<FloatingActionButton>(
+      find.byType(FloatingActionButton),
+    );
+    expect(fab.tooltip, 'Add Item');
+  });
+
+  testWidgets(
+    'AddOrEditRuleDialog includes Cancel and uses FilterChip for flags',
+    (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container
+          .read(viewSizeProvider.notifier)
+          .update((_) => const Size(1400, 1000));
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(
+            child: Scaffold(
+              body: AddOrEditRuleDialog(
+                rule: Rule(
+                  id: 1,
+                  ruleAction: RuleAction.IP_CIDR,
+                  content: '1.1.1.0/24',
+                  ruleTarget: 'DIRECT',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Confirm'), findsOneWidget);
+      expect(find.byType(FilterChip), findsNWidgets(2));
+      expect(ruleItemHeight, greaterThanOrEqualTo(58));
+    },
+  );
+
+  testWidgets(
+    'Dialogs.showMessage tints destructive confirm action with error',
+    (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container
+          .read(viewSizeProvider.notifier)
+          .update((_) => const Size(1400, 1000));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: Scaffold(body: SizedBox.shrink())),
+        ),
+      );
+      final context = tester.element(find.byType(Scaffold));
+      unawaited(
+        dialogs.showMessage(
+          context: context,
+          confirmText: 'Delete',
+          destructive: true,
+          message: const TextSpan(text: 'Delete item?'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final deleteButton = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Delete'),
+      );
+      final colorScheme = Theme.of(context).colorScheme;
+      expect(
+        deleteButton.style?.foregroundColor?.resolve({}),
+        colorScheme.error,
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'UpdateProgressDialog clamps progress to 1.0 and disables Cancel while cancelling',
+    (tester) async {
+      final completer = Completer<void>();
+      late void Function(int, int) emitProgress;
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container
+          .read(viewSizeProvider.notifier)
+          .update((_) => const Size(1400, 1000));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: Scaffold(body: SizedBox.shrink())),
+        ),
+      );
+      final context = tester.element(find.byType(Scaffold));
+      unawaited(
+        dialogs.showCommonDialog<void>(
+          context: context,
+          child: UpdateProgressDialog<void>(
+            expectedTotal: 100,
+            task: (onProgress, _) {
+              emitProgress = onProgress;
+              return completer.future;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      emitProgress(150, 100);
+      await tester.pump();
+
+      final indicator = tester.widget<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator),
+      );
+      expect(indicator.value, 1.0);
+      expect(indicator.semanticsValue, '100%');
+
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pump();
+
+      final cancelButton = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Cancel'),
+      );
+      expect(cancelButton.onPressed, isNull);
+
+      completer.complete();
+      await tester.pumpAndSettle();
     },
   );
 }

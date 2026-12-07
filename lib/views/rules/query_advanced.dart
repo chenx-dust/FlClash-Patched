@@ -1,18 +1,21 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RuleQueryAdvanced extends StatelessWidget {
   final ExpansibleController controller;
   final Map<String, String> values;
   final bool enabled;
+  final VoidCallback? onSubmitted;
 
   const RuleQueryAdvanced({
     super.key,
     required this.controller,
     required this.values,
     required this.enabled,
+    this.onSubmitted,
   });
 
   @override
@@ -33,7 +36,13 @@ class RuleQueryAdvanced extends StatelessWidget {
     return ExpansionTile(
       controller: controller,
       maintainState: true,
+      tilePadding: EdgeInsets.zero,
       shape: const Border(),
+      collapsedShape: const Border(),
+      expansionAnimationStyle: AnimationStyle(
+        duration: context.motionDuration(midDuration),
+        curve: Easing.standardDecelerate,
+      ),
       title: Text(l10n.advancedConfig),
       children: [
         for (final (name, label, maximum) in fields)
@@ -44,10 +53,17 @@ class RuleQueryAdvanced extends StatelessWidget {
               enabled: enabled,
               initialValue: values[name],
               decoration: InputDecoration(labelText: label),
+              textInputAction: TextInputAction.next,
               keyboardType: maximum == null
                   ? TextInputType.text
                   : TextInputType.number,
+              inputFormatters: maximum != null
+                  ? [FilteringTextInputFormatter.digitsOnly]
+                  : null,
               onChanged: (value) => values[name] = value,
+              onFieldSubmitted: onSubmitted == null
+                  ? null
+                  : (_) => onSubmitted!(),
               validator: (value) {
                 final text = value?.trim() ?? '';
                 if (text.isEmpty) return null;

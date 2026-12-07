@@ -121,9 +121,10 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                     spacing: 8,
                     children: [
                       for (final groupName in groupNames)
-                        SettingTextCard(
-                          groupName,
-                          onPressed: () {
+                        ChoiceChip(
+                          label: EmojiText(groupName),
+                          selected: groupName == currentGroupName,
+                          onSelected: (_) {
                             final index = groupNames.indexWhere(
                               (item) => item == groupName,
                             );
@@ -134,7 +135,6 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                                 .updateCurrentGroupName(groupName);
                             Navigator.of(context).pop();
                           },
-                          isSelected: groupName == currentGroupName,
                         ),
                     ],
                   ),
@@ -236,7 +236,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                       controller: _tabController,
                       padding: EdgeInsets.only(
                         left: 16,
-                        right: 16 + (value ? 16 : 0),
+                        right: 16 + (value ? 48 : 0),
                       ),
                       dividerColor: Colors.transparent,
                       isScrollable: true,
@@ -458,14 +458,16 @@ class _DelayTestButtonState extends State<DelayTestButton>
     if (_running) {
       return;
     }
-    _running = true;
+    setState(() => _running = true);
     unawaited(_controller.forward());
     try {
       await widget.onClick();
     } finally {
-      _running = false;
       if (mounted) {
+        setState(() => _running = false);
         unawaited(_controller.reverse());
+      } else {
+        _running = false;
       }
     }
   }
@@ -477,8 +479,17 @@ class _DelayTestButtonState extends State<DelayTestButton>
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-    _animation = Tween<double>(begin: 1.0, end: 0.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOutBack),
+    _animation = Tween<double>(
+      begin: 1.0,
+      end: 0.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Easing.standard));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = context.motionDuration(
+      const Duration(milliseconds: 400),
     );
   }
 
@@ -494,9 +505,19 @@ class _DelayTestButtonState extends State<DelayTestButton>
     return AnimatedBuilder(
       animation: _controller.view,
       builder: (_, child) {
-        return FadeTransition(
-          opacity: _animation,
-          child: ScaleTransition(scale: _animation, child: child),
+        final hidden = _running || _controller.value >= 1.0;
+        return IgnorePointer(
+          ignoring: hidden,
+          child: ExcludeFocus(
+            excluding: hidden,
+            child: ExcludeSemantics(
+              excluding: hidden,
+              child: FadeTransition(
+                opacity: _animation,
+                child: ScaleTransition(scale: _animation, child: child),
+              ),
+            ),
+          ),
         );
       },
       child: CommonFloatingActionButton(

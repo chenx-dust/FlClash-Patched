@@ -126,7 +126,7 @@ VoidCallback showCommonPopupOverlay({
   entry = OverlayEntry(
     builder: (context) => TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 180),
+      duration: context.motionDuration(const Duration(milliseconds: 180)),
       builder: (_, value, child) => _PopupTransition(
         animation: AlwaysStoppedAnimation(value),
         anchorOf: anchorOf,
@@ -168,8 +168,13 @@ class _PopupTransition extends StatelessWidget {
     final alignment = placement == PopupPlacement.belowPoint
         ? Alignment.topLeft
         : Alignment.topRight;
-    final fade = animation.drive(CurveTween(curve: Curves.easeOut));
-    final scale = animation.drive(CurveTween(curve: Curves.easeOutBack));
+    final disableAnimations = context.disableAnimations;
+    final fade = disableAnimations
+        ? const AlwaysStoppedAnimation(1.0)
+        : animation.drive(CurveTween(curve: Curves.easeOut));
+    final scale = disableAnimations
+        ? const AlwaysStoppedAnimation(1.0)
+        : animation.drive(CurveTween(curve: Easing.emphasizedDecelerate));
     return Stack(
       children: [
         if (consumeOutsideTaps)
@@ -469,9 +474,9 @@ class _CommonPopupMenuState extends State<CommonPopupMenu>
   static const _levelWidthScale = 1.12;
   static const _levelScaleStep = 0.05;
   static const _levelScrimStep = 0.06;
-  static const _activeElevation = 12.0;
-  static const _levelElevationStep = 4.0;
-  static const _minElevation = 2.0;
+  static const _activeElevation = 3.0;
+  static const _levelElevationStep = 2.0;
+  static const _minElevation = 1.0;
   static final _arrowTween = Tween(begin: 0.0, end: 0.25);
 
   late final AnimationController _controller = AnimationController(
@@ -483,14 +488,14 @@ class _CommonPopupMenuState extends State<CommonPopupMenu>
 
   late final CurvedAnimation _expand = CurvedAnimation(
     parent: _controller,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeInOutCubic,
+    curve: Easing.emphasizedDecelerate,
+    reverseCurve: Easing.emphasizedAccelerate,
   );
 
   late final CurvedAnimation _container = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0, 0.4, curve: Curves.easeOutCubic),
-    reverseCurve: const Interval(0, 0.4, curve: Curves.easeInOutCubic),
+    curve: const Interval(0, 0.4, curve: Easing.emphasizedDecelerate),
+    reverseCurve: const Interval(0, 0.4, curve: Easing.emphasizedAccelerate),
   );
 
   late final CurvedAnimation _content = CurvedAnimation(
@@ -501,7 +506,7 @@ class _CommonPopupMenuState extends State<CommonPopupMenu>
 
   late final CurvedAnimation _recedeScale = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0, 0.45, curve: Curves.easeOutCubic),
+    curve: const Interval(0, 0.45, curve: Easing.emphasizedDecelerate),
     reverseCurve: const Interval(0.55, 1, curve: Curves.easeInCubic),
   );
 
@@ -518,6 +523,17 @@ class _CommonPopupMenuState extends State<CommonPopupMenu>
   void initState() {
     super.initState();
     _controller.addStatusListener(_handleStatusChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = context.motionDuration(
+      const Duration(milliseconds: 260),
+    );
+    _controller.reverseDuration = context.motionDuration(
+      const Duration(milliseconds: 150),
+    );
   }
 
   @override
@@ -664,47 +680,58 @@ class _CommonPopupMenuState extends State<CommonPopupMenu>
         borderRadius: BorderRadius.all(Radius.circular(_itemRadius)),
       ),
       onTap: onTap,
-      splashColor: Colors.transparent,
       hoverColor: item.danger ? colorScheme.error.opacity10 : null,
-      child: Padding(
-        padding: arrow != null ? _itemArrowPadding : _itemPadding,
-        child: Row(
-          children: [
-            if (item.icon != null) ...[
-              Icon(item.icon, size: _itemIconSize, color: foregroundColor),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.bodyMedium?.copyWith(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: arrow != null ? _itemArrowPadding : _itemPadding,
+          child: Row(
+            children: [
+              if (item.icon != null) ...[
+                Icon(item.icon, size: _itemIconSize, color: foregroundColor),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.bodyMedium?.copyWith(
+                    color: foregroundColor,
+                  ),
+                ),
+              ),
+              if (item.trailing case final trailing?) ...[
+                const SizedBox(width: 12),
+                Text(
+                  trailing,
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: enabled
+                        ? colorScheme.onSurfaceVariant
+                        : colorScheme.onSurfaceVariant.opacity30,
+                  ),
+                ),
+              ],
+              if (item.checked) ...[
+                const SizedBox(width: 8),
+                Icon(
+                  Symbols.check,
+                  size: _itemIconSize,
                   color: foregroundColor,
                 ),
-              ),
-            ),
-            if (item.trailing case final trailing?) ...[
-              const SizedBox(width: 12),
-              Text(
-                trailing,
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: enabled
-                      ? colorScheme.onSurfaceVariant
-                      : colorScheme.onSurfaceVariant.opacity30,
-                ),
-              ),
+              ],
+              if (arrow != null) ...[const SizedBox(width: 8), arrow],
             ],
-            if (item.checked) ...[
-              const SizedBox(width: 8),
-              Icon(Symbols.check, size: _itemIconSize, color: foregroundColor),
-            ],
-            if (arrow != null) ...[const SizedBox(width: 8), arrow],
-          ],
+          ),
         ),
       ),
     );
-    return Semantics(button: true, enabled: enabled, child: child);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      checked: item.checked ? true : null,
+      child: child,
+    );
   }
 
   Widget _buildItem(BuildContext context, CommonPopupMenuItem item, int index) {

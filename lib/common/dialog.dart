@@ -42,6 +42,7 @@ class Dialogs {
     String? cancelText,
     Widget? leadingAction,
     bool cancelable = true,
+    bool destructive = false,
     bool? dismissible,
   }) async {
     return showCommonDialog<bool>(
@@ -62,6 +63,11 @@ class Dialogs {
               ),
             TextButton(
               autofocus: !cancelable,
+              style: destructive
+                  ? TextButton.styleFrom(
+                      foregroundColor: context.colorScheme.error,
+                    )
+                  : null,
               onPressed: () {
                 Navigator.of(context).pop(true);
               },

@@ -146,10 +146,20 @@ class _OverwriteNestedSheetState<T>
           child: Stack(
             children: [
               Positioned.fill(
-                child: GestureDetector(
+                child: Semantics(
+                  button: true,
+                  label: MaterialLocalizations.of(
+                    context,
+                  ).modalBarrierDismissLabel,
                   onTap: () async {
                     await _handleClose();
                   },
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () async {
+                      await _handleClose();
+                    },
+                  ),
                 ),
               ),
               Align(

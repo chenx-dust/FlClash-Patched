@@ -280,7 +280,10 @@ class TunAdvancedListView extends StatelessWidget {
     final appLocalizations = context.appLocalizations;
     final isLinux = this.isLinux ?? system.isLinux;
     return ListView(
-      padding: sectionPagePadding,
+      padding: sectionPagePadding.copyWith(
+        bottom:
+            sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         generateSectionV3(
           title: appLocalizations.general,

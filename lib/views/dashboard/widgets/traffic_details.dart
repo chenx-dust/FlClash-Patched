@@ -141,8 +141,8 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
           if (value != null)
             TweenAnimationBuilder<double>(
               tween: Tween(end: direction == _direction ? 0 : 1),
-              duration: midDuration,
-              curve: Curves.easeInOutCubic,
+              duration: context.motionDuration(midDuration),
+              curve: Easing.standard,
               builder: (context, progress, child) => ClipRect(
                 child: Align(
                   heightFactor: progress,
@@ -373,25 +373,26 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
                             ),
                           ),
                         ),
-                        if (isDirect) ...[
-                          const SizedBox(width: 4),
-                          SizedBox.square(
-                            dimension: 24.ap,
-                            child: IconButton(
-                              tooltip: _showDirect ? l10n.hide : l10n.show,
-                              padding: EdgeInsets.zero,
-                              onPressed: () =>
-                                  setState(() => _showDirect = !_showDirect),
-                              icon: Icon(
-                                _showDirect
-                                    ? Symbols.visibility
-                                    : Symbols.visibility_off,
-                                size: 16.ap,
-                                color: colors.onSurfaceVariant,
-                              ),
+                        if (isDirect)
+                          IconButton(
+                            tooltip: _showDirect ? l10n.hide : l10n.show,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                            ),
+                            onPressed: () =>
+                                setState(() => _showDirect = !_showDirect),
+                            icon: Icon(
+                              _showDirect
+                                  ? Symbols.visibility
+                                  : Symbols.visibility_off,
+                              size: 18,
+                              color: colors.onSurfaceVariant,
                             ),
                           ),
-                        ],
                       ],
                     ),
                     if (slice.node?.provider.isNotEmpty ?? false)

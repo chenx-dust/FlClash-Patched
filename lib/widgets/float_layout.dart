@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'button.dart';
 import 'inherited.dart';
+import 'sheet.dart';
 
 class FloatLayout extends StatelessWidget {
   final Widget floatingWidget;
@@ -31,7 +32,10 @@ class FloatLayout extends StatelessWidget {
         ],
       );
     }
-    final bottomInset = BottomInsetScope.of(context);
+    final safeBottom = SheetProvider.of(context)?.type == SheetType.bottomSheet
+        ? 0.0
+        : MediaQuery.paddingOf(context).bottom;
+    final bottomInset = BottomInsetScope.of(context) + safeBottom;
     return Stack(
       fit: StackFit.loose,
       children: [

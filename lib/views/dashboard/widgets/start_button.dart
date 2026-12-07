@@ -68,7 +68,8 @@ class _StartButtonState extends ConsumerState<StartButton>
     );
     _animation = CurvedAnimation(
       parent: _controller!,
-      curve: Curves.easeOutBack,
+      curve: Easing.emphasizedDecelerate,
+      reverseCurve: Easing.emphasizedAccelerate,
     );
     ref.listenManual(runTimeProvider, (_, next) {
       _updateDisplayRunTime(next);
@@ -81,6 +82,7 @@ class _StartButtonState extends ConsumerState<StartButton>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _controller?.duration = context.motionDuration(_widthAnimationDuration);
     _runTimeTextWidths.clear();
     _suspendedTextWidth = null;
   }
@@ -153,6 +155,7 @@ class _StartButtonState extends ConsumerState<StartButton>
     if (!hasProfile) {
       return Container();
     }
+    final isStart = ref.watch(isStartProvider);
     final suspend = ref.watch(suspendProvider);
     final runTimeText = getTimeText(_displayRunTime);
     final theme = Theme.of(context);
@@ -177,6 +180,7 @@ class _StartButtonState extends ConsumerState<StartButton>
             clipBehavior: Clip.antiAlias,
             materialTapTargetSize: MaterialTapTargetSize.padded,
             heroTag: null,
+            tooltip: isStart ? appLocalizations.stop : appLocalizations.start,
             onPressed: handleSwitchStart,
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -203,21 +207,25 @@ class _StartButtonState extends ConsumerState<StartButton>
                   axis: Axis.horizontal,
                   alignment: Alignment.centerLeft,
                   sizeFactor: _animation,
-                  child: AnimatedContainer(
-                    width: textWidth,
-                    duration: _widthAnimationDuration,
-                    curve: Curves.easeOut,
-                    child: suspend
-                        ? Text(
-                            appLocalizations.suspended,
-                            maxLines: 1,
-                            overflow: TextOverflow.visible,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  color: context.colorScheme.onPrimaryContainer,
-                                ),
-                          )
-                        : RunTimeText(timeStamp: _displayRunTime),
+                  child: ExcludeSemantics(
+                    excluding: !isStart,
+                    child: AnimatedContainer(
+                      width: textWidth,
+                      duration: context.motionDuration(_widthAnimationDuration),
+                      curve: Easing.standardDecelerate,
+                      child: suspend
+                          ? Text(
+                              appLocalizations.suspended,
+                              maxLines: 1,
+                              overflow: TextOverflow.visible,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color:
+                                        context.colorScheme.onPrimaryContainer,
+                                  ),
+                            )
+                          : RunTimeText(timeStamp: _displayRunTime),
+                    ),
                   ),
                 ),
               ],

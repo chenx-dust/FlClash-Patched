@@ -54,6 +54,8 @@ class _StandardContentState extends ConsumerState<StandardContent> {
     final appLocalizations = context.appLocalizations;
     final res = await dialogs.showMessage(
       title: appLocalizations.tip,
+      confirmText: appLocalizations.delete,
+      destructive: true,
       message: TextSpan(
         text: appLocalizations.deleteMultipTip(appLocalizations.rule),
       ),
@@ -304,7 +306,9 @@ class _EditGlobalAddedRules extends ConsumerWidget {
         child: ScrollConfiguration(
           behavior: const ShowBarScrollBehavior(),
           child: ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(
+              16,
+            ).copyWith(bottom: 16 + MediaQuery.paddingOf(context).bottom),
             itemExtent: ruleItemHeight,
             itemBuilder: (context, index) {
               final rule = rules[index];

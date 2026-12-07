@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -15,7 +17,10 @@ class InfoMessageButton extends StatelessWidget {
       child: IconButton(
         tooltip: context.appLocalizations.tip,
         onPressed: () {
-          dialogs.showMessage(message: TextSpan(text: message));
+          dialogs.showMessage(
+            message: TextSpan(text: message),
+            cancelable: false,
+          );
         },
         icon: Icon(Symbols.info, size: 20.ap, color: context.colorScheme.error),
       ),
@@ -81,7 +86,12 @@ class OverwriteFormRow extends StatelessWidget {
                     ),
                     child: Container(
                       alignment: Alignment.centerRight,
-                      height: globalState.measure.bodyLargeHeight + 24,
+                      constraints: BoxConstraints(
+                        minHeight: max(
+                          48,
+                          globalState.measure.bodyLargeHeight + 24,
+                        ),
+                      ),
                       child: DefaultTextStyle.merge(
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

@@ -41,6 +41,17 @@ class _UpdateProgressDialogState<T> extends State<UpdateProgressDialog<T>> {
     total: widget.expectedTotal,
   ));
   final _cancelToken = CancelToken();
+  bool _cancelling = false;
+
+  void _handleCancel() {
+    if (_cancelling) {
+      return;
+    }
+    setState(() {
+      _cancelling = true;
+    });
+    _cancelToken.cancel();
+  }
 
   @override
   void initState() {
@@ -90,7 +101,7 @@ class _UpdateProgressDialogState<T> extends State<UpdateProgressDialog<T>> {
       title: appLocalizations.updateDownloading,
       actions: [
         TextButton(
-          onPressed: _cancelToken.cancel,
+          onPressed: _cancelling ? null : _handleCancel,
           child: Text(appLocalizations.cancel),
         ),
       ],
@@ -98,20 +109,26 @@ class _UpdateProgressDialogState<T> extends State<UpdateProgressDialog<T>> {
         valueListenable: _progress,
         builder: (context, progress, _) {
           final (:received, :total) = progress;
+          final ratio = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               const SizedBox(height: 8),
               LinearProgressIndicator(
-                value: total > 0 ? received / total : null,
+                value: ratio,
+                semanticsValue: ratio != null
+                    ? '${(ratio * 100).round()}%'
+                    : null,
               ),
               const SizedBox(height: 8),
               Text(
                 total > 0
                     ? '${received.traffic.show} / ${total.traffic.show}'
                     : received.traffic.show,
-                style: context.textTheme.bodySmall,
+                style: context.textTheme.bodySmall?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ],
           );

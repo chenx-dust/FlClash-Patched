@@ -2,6 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'proxy_chain.dart';
@@ -105,12 +106,20 @@ class _RuleQueryDialogState extends State<RuleQueryDialog> {
         ),
         TextButton(
           onPressed: _querying ? null : _submit,
-          child: _querying
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CommonCircleLoading(),
-                )
-              : Text(l10n.query),
+          child: Semantics(
+            label: l10n.query,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Opacity(opacity: _querying ? 0 : 1, child: Text(l10n.query)),
+                if (_querying)
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CommonCircleLoading(),
+                  ),
+              ],
+            ),
+          ),
         ),
       ],
       child: Form(
@@ -130,6 +139,7 @@ class _RuleQueryDialogState extends State<RuleQueryDialog> {
                     autofocus: true,
                     enabled: !_querying,
                     controller: _targetController,
+                    textInputAction: TextInputAction.next,
                     keyboardType: TextInputType.url,
                     inputFormatters: TextInputLimits.limit(
                       TextInputLimits.domain,
@@ -145,7 +155,12 @@ class _RuleQueryDialogState extends State<RuleQueryDialog> {
                   TextFormField(
                     enabled: !_querying,
                     controller: _portController,
+                    textInputAction: TextInputAction.done,
                     keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(5),
+                    ],
                     decoration: InputDecoration(labelText: l10n.port),
                     onFieldSubmitted: (_) => _submit(),
                     validator: (value) {
@@ -155,18 +170,26 @@ class _RuleQueryDialogState extends State<RuleQueryDialog> {
                           : null;
                     },
                   ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final network in Network.values)
-                        ChoiceChip(
-                          label: Text(network.name.toUpperCase()),
-                          selected: _network == network,
-                          onSelected: _querying
-                              ? null
-                              : (_) => setState(() => _network = network),
+                  ExcludeFocus(
+                    excluding: _querying,
+                    child: IgnorePointer(
+                      ignoring: _querying,
+                      child: Opacity(
+                        opacity: _querying ? 0.5 : 1,
+                        child: ConnectedButtonGroup<Network>(
+                          items: [
+                            for (final network in Network.values)
+                              ConnectedButtonGroupItem(
+                                value: network,
+                                label: network.name.toUpperCase(),
+                              ),
+                          ],
+                          selected: _network,
+                          onSelected: (network) =>
+                              setState(() => _network = network),
                         ),
-                    ],
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -175,11 +198,9 @@ class _RuleQueryDialogState extends State<RuleQueryDialog> {
                 controller: _advancedController,
                 values: _advancedValues,
                 enabled: !_querying,
+                onSubmitted: _submit,
               ),
-              if (_error != null || result != null) ...[
-                const Divider(),
-                const SizedBox(height: 8),
-              ],
+              if (_error != null || result != null) const Divider(height: 24),
               if (_error != null)
                 Text(
                   _error!,
@@ -197,7 +218,9 @@ class _RuleQueryDialogState extends State<RuleQueryDialog> {
                       children: [
                         Text(
                           l10n.proxyChains,
-                          style: context.textTheme.labelMedium,
+                          style: context.textTheme.labelMedium?.copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                         RuleProxyChain(
                           target: result.proxy,
@@ -205,7 +228,12 @@ class _RuleQueryDialogState extends State<RuleQueryDialog> {
                           leading: result.rule.isNotEmpty
                               ? Text(
                                   _ruleText(result),
-                                  style: context.textTheme.labelMedium,
+                                  style: context.textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: context
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
                                 )
                               : null,
                           onNavigate: () => Navigator.of(context).pop(),
@@ -232,7 +260,12 @@ class _RuleQueryDialogState extends State<RuleQueryDialog> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(label, style: context.textTheme.labelMedium),
+                          Text(
+                            label,
+                            style: context.textTheme.labelMedium?.copyWith(
+                              color: context.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                           SelectableText(value),
                         ],
                       ),

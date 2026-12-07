@@ -79,7 +79,6 @@ class _QuickSwitchCard extends ConsumerWidget {
               Consumer(
                 builder: (_, ref, _) {
                   return Switch(
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     value: ref.watch(selector),
                     onChanged: (value) => onChanged(ref, value),
                   );

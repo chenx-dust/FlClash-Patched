@@ -103,15 +103,16 @@ class CommonFloatingActionButton extends StatelessWidget {
         builder: (isExtended) {
           return FloatingActionButton.extended(
             heroTag: null,
+            tooltip: label,
             icon: icon,
             onPressed: onPressed,
             isExtended: true,
             label: AnimatedSize(
               alignment: Alignment.centerLeft,
-              duration: midDuration,
-              curve: Curves.easeOutBack,
+              duration: context.motionDuration(midDuration),
+              curve: Easing.emphasizedDecelerate,
               child: AnimatedOpacity(
-                duration: midDuration,
+                duration: context.motionDuration(midDuration),
                 opacity: isExtended ? 1.0 : 0.4,
                 curve: Curves.linear,
                 child: isExtended

@@ -19,15 +19,15 @@ class _IconEditStateNotifier<T> extends ChangeNotifier {
     _controller = AnimationController(vsync: vsync, duration: duration);
     _layout = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.0, 0.6, curve: Curves.easeInOut),
+      curve: const Interval(0.0, 0.6, curve: Easing.standard),
     );
     _opacity = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.6, 1.0, curve: Curves.easeOutBack),
+      curve: const Interval(0.6, 1.0, curve: Easing.emphasizedDecelerate),
     );
     _scale = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.6, 1.0, curve: Curves.easeOutBack),
+      curve: const Interval(0.6, 1.0, curve: Easing.emphasizedDecelerate),
     );
     _controller.addListener(notifyListeners);
   }
@@ -44,6 +44,10 @@ class _IconEditStateNotifier<T> extends ChangeNotifier {
   double get opacity => _opacity.value;
 
   double get scale => _scale.value;
+
+  set duration(Duration value) {
+    _controller.duration = value;
+  }
 
   T? get value => _value;
 
@@ -94,6 +98,12 @@ class _IconEditViewState extends ConsumerState<IconEditView>
       duration: commonDuration * 2,
     );
     _handleInputRealChange();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _state.duration = context.motionDuration(commonDuration * 2);
   }
 
   Future<void> _handleInputChange() async {

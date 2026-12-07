@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:fl_clash/common/common.dart';
@@ -87,10 +88,12 @@ class _CustomProxyGroupsViewState extends ConsumerState<CustomProxyGroupsView> {
       onReorder: _handleReorder,
       onAdd: _handleAddOrUpdate,
       emptyLabel: appLocalizations.proxyGroupEmpty,
-      itemExtent:
-          globalState.measure.bodyLargeHeight +
-          globalState.measure.bodyMediumHeight +
-          16,
+      itemExtent: max(
+        62,
+        globalState.measure.bodyLargeHeight +
+            globalState.measure.bodyMediumHeight +
+            18,
+      ),
     );
   }
 }
@@ -599,6 +602,8 @@ class _EditProxyGroupViewState extends ConsumerState<_EditProxyGroupView> {
 
   Future<void> _handleDelete(int profileId) async {
     final res = await dialogs.showMessage(
+      confirmText: context.appLocalizations.delete,
+      destructive: true,
       message: TextSpan(text: context.appLocalizations.confirmDeleteProxyGroup),
     );
     if (res == true && mounted) {

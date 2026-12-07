@@ -171,7 +171,7 @@ class _OverwriteEditorPageState<T> extends ConsumerState<OverwriteEditorPage<T>>
             padding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 12,
-            ).copyWith(bottom: 24),
+            ).copyWith(bottom: 24 + MediaQuery.paddingOf(context).bottom),
             itemBuilder: (_, index) {
               final item = items[index];
               return _buildItem(context, item, index, items.length, selected);

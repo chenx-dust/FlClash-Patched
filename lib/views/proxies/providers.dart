@@ -89,6 +89,10 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
+    final bottomPadding =
+        SheetProvider.of(context)?.type == SheetType.bottomSheet
+        ? 0.0
+        : MediaQuery.paddingOf(context).bottom;
     final providers = ref.watch(providersProvider);
     final proxyProviders = providers
         .where((item) => item.type == 'Proxy')
@@ -114,7 +118,7 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
             title: appLocalizations.rules,
             providers: ruleProviders,
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          SliverToBoxAdapter(child: SizedBox(height: 16 + bottomPadding)),
         ],
       ),
       title: appLocalizations.providers,
@@ -206,7 +210,7 @@ class ProviderItem extends ConsumerWidget {
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: Text(context.appLocalizations.confirm),
+                  child: Text(context.appLocalizations.close),
                 ),
               ],
               child: SubscriptionInfoDetailView(
@@ -244,7 +248,8 @@ class ProviderItem extends ConsumerWidget {
         children: [
           if (hasSubscriptionInfo)
             SubscriptionInfoView(subscriptionInfo: subscriptionInfo),
-          if (chips.isNotEmpty) Row(spacing: 4, children: chips),
+          if (chips.isNotEmpty)
+            Wrap(spacing: 4, runSpacing: 4, children: chips),
         ],
       ),
     );

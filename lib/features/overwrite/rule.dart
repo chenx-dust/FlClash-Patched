@@ -1,5 +1,7 @@
 library;
 
+import 'dart:math';
+
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:fl_clash/common/common.dart';
@@ -10,10 +12,12 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-final ruleItemHeight =
-    globalState.measure.bodyLargeHeight +
-    globalState.measure.bodyMediumHeight +
-    12;
+double get ruleItemHeight => max(
+  58,
+  globalState.measure.bodyLargeHeight +
+      globalState.measure.bodyMediumHeight +
+      14,
+);
 
 class RuleItem extends StatelessWidget {
   static const _targetMaxWidthFactor = 0.5;
@@ -318,6 +322,10 @@ class _AddOrEditRuleDialogState extends State<AddOrEditRuleDialog> {
           : appLocalizations.addRule,
       actions: [
         TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(appLocalizations.cancel),
+        ),
+        TextButton(
           onPressed: _handleSubmit,
           child: Text(appLocalizations.confirm),
         ),
@@ -492,14 +500,10 @@ class _RuleFlagChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CommonCard(
-      radius: AppCorner.sm,
-      isSelected: isSelected,
-      onPressed: onPressed,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Text(label, style: context.textTheme.bodyMedium),
-      ),
+    return FilterChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: (_) => onPressed(),
     );
   }
 }

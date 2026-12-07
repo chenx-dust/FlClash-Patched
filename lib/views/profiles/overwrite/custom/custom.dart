@@ -1,8 +1,8 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/database/database.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -86,8 +86,7 @@ class CustomContent extends ConsumerWidget {
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 32)),
         if ((proxyGroupNum == 0 && hasDefaultGroups) ||
-            (ruleNum == 0 && hasDefaultRules) ||
-            kDebugMode)
+            (ruleNum == 0 && hasDefaultRules))
           SliverFillRemaining(
             hasScrollBody: false,
             child: _QuickFillBanner(
@@ -133,22 +132,34 @@ class _QuickFillBanner extends StatelessWidget {
     final appLocalizations = context.appLocalizations;
     return Align(
       alignment: Alignment.bottomCenter,
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: const ShapeDecoration(shape: AppShape.md),
-        margin: const EdgeInsets.all(12),
-        child: MaterialBanner(
-          elevation: 0,
-          dividerColor: Colors.transparent,
-          content: Text(appLocalizations.configDataDetected),
-          actions: [
-            CommonMinFilledButtonTheme(
-              child: FilledButton.tonal(
-                onPressed: onPressed,
-                child: Text(appLocalizations.quickFill),
-              ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: CommonCard(
+            type: CommonCardType.filled,
+            radius: AppCorner.md,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Text(
+                    appLocalizations.configDataDetected,
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      color: context.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                CommonMinFilledButtonTheme(
+                  child: FilledButton.tonal(
+                    onPressed: onPressed,
+                    child: Text(appLocalizations.quickFill),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

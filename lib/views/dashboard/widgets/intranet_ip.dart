@@ -28,6 +28,7 @@ class IntranetIP extends ConsumerWidget {
       height: getWidgetHeight(1),
       child: CommonCard(
         radius: AppCorner.lg,
+        onPressed: _showInterfaceIpDialog,
         onLongPress: _showInterfaceIpDialog,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -52,22 +53,10 @@ class IntranetIP extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: ExcludeFocus(
-                      child: IconButton(
-                        tooltip: appLocalizations.details(
-                          appLocalizations.intranetIP,
-                        ),
-                        padding: EdgeInsets.zero,
-                        onPressed: _showInterfaceIpDialog,
-                        icon: Icon(
-                          size: 16.ap,
-                          Symbols.info,
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
+                  Icon(
+                    Symbols.info,
+                    size: 16.ap,
+                    color: context.colorScheme.onSurfaceVariant,
                   ),
                 ],
               ),

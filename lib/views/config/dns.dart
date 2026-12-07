@@ -362,7 +362,10 @@ class DnsListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: sectionPagePadding,
+      padding: sectionPagePadding.copyWith(
+        bottom:
+            sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         generateSectionV3(isFirst: true, items: const [OverrideItem()]),
         const DnsOptions(),

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/state.dart';
@@ -69,8 +71,13 @@ class InfoHeader extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           if (actions.isNotEmpty)
-            SizedBox(
-              height: globalState.measure.titleSmallHeight + 16.ap,
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: max(
+                  48,
+                  globalState.measure.titleSmallHeight + 16.ap,
+                ),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.end,

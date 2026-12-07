@@ -39,7 +39,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
           onPressed: () {
             _proxiesTabKey.currentState?.scrollToGroupSelected();
           },
-          icon: const Icon(Symbols.adjust, weight: 1),
+          icon: const Icon(Symbols.adjust),
         ),
       if (!_isTab) _buildListUnfoldButton(),
       CommonPopupBox(

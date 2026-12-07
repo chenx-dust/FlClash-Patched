@@ -87,11 +87,11 @@ class TrackerInfoItem extends ConsumerWidget {
         onDetailClosed?.call();
       },
       header: _buildHeader(context),
-      body: _buildBody(showIcon: showIcon),
+      body: _buildBody(context, showIcon: showIcon),
     );
   }
 
-  Widget _buildBody({required bool showIcon}) {
+  Widget _buildBody(BuildContext context, {required bool showIcon}) {
     final process = trackerInfo.metadata.process;
     final body = _TrackerInfoBody(trackerInfo: trackerInfo, onSelect: _select);
     if (!showIcon || process.isEmpty) {
@@ -101,9 +101,22 @@ class TrackerInfoItem extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        GestureDetector(
-          onTap: () => _select(TrackerInfoFilterType.process, process),
-          child: PackageIcon(packageName: process, size: 40),
+        Semantics(
+          button: true,
+          label: '${context.appLocalizations.filter}: $process',
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              customBorder: AppShape.sm,
+              onTap: () => _select(TrackerInfoFilterType.process, process),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Center(
+                  child: PackageIcon(packageName: process, size: 40),
+                ),
+              ),
+            ),
+          ),
         ),
         Expanded(child: body),
       ],
@@ -295,7 +308,14 @@ class _TrackerInfoDetailViewState extends State<TrackerInfoDetailView> {
     final appLocalizations = context.appLocalizations;
     final metadata = trackerInfo.metadata;
     return ListView(
-      padding: sectionPagePadding.copyWith(top: context.sheetTopPadding),
+      padding: sectionPagePadding.copyWith(
+        top: context.sheetTopPadding,
+        bottom:
+            sectionPagePadding.bottom +
+            (SheetProvider.of(context)?.type == SheetType.bottomSheet
+                ? 0.0
+                : MediaQuery.paddingOf(context).bottom),
+      ),
       children: [
         generateSectionV3(
           title: appLocalizations.basicInfo,
@@ -414,12 +434,11 @@ class _ChainChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chip = MetaChip(label: label);
     final onTap = this.onTap;
     if (onTap == null) {
-      return chip;
+      return MetaChip(label: label);
     }
-    return GestureDetector(onTap: onTap, child: chip);
+    return ActionChip(label: Text(label), onPressed: onTap);
   }
 }
 

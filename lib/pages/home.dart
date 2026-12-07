@@ -357,10 +357,11 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
     final isAnimateToPage = ref.read(appSettingProvider).isAnimateToPage;
     _programmaticPageChangeCount++;
     try {
-      if (isAnimateToPage && !ignoreAnimateTo) {
+      final duration = context.motionDuration(midDuration);
+      if (isAnimateToPage && !ignoreAnimateTo && duration > Duration.zero) {
         await _pageController.animateToPage(
           index,
-          duration: midDuration,
+          duration: duration,
           curve: Curves.easeOutCubic,
         );
       } else {

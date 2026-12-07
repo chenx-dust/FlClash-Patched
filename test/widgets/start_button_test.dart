@@ -155,7 +155,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(tester.getSize(button).width, greaterThan(expandedButtonWidth));
+    expect(
+      tester.getSize(button).width,
+      inExclusiveRange(56, expandedButtonWidth),
+    );
     expect(
       tester
           .widget<AnimatedContainer>(find.byType(AnimatedContainer))

@@ -32,6 +32,8 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
     final appLocalizations = context.appLocalizations;
     final res = await dialogs.showMessage(
       title: appLocalizations.tip,
+      confirmText: appLocalizations.delete,
+      destructive: true,
       message: TextSpan(
         text: appLocalizations.deleteMultipTip(appLocalizations.rule),
       ),
@@ -347,6 +349,7 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
                     tooltip: appLocalizations.tip,
                     onPressed: () {
                       dialogs.showMessage(
+                        cancelable: false,
                         message: TextSpan(
                           text: appLocalizations.invalidPolicy(target),
                         ),
@@ -482,6 +485,8 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
   Future<void> _handleDelete(int profileId) async {
     final appLocalizations = context.appLocalizations;
     final res = await dialogs.showMessage(
+      confirmText: appLocalizations.delete,
+      destructive: true,
       message: TextSpan(
         text: appLocalizations.deleteTip(appLocalizations.rule),
       ),

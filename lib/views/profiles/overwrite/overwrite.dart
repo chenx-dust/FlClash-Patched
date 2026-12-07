@@ -58,9 +58,17 @@ class _OverwriteViewState extends ConsumerState<OverwriteView> {
           ),
           const SizedBox(width: 8),
         ],
-        body: const ScrollConfiguration(
-          behavior: ShowBarScrollBehavior(),
-          child: CustomScrollView(slivers: [_Title(), _Content()]),
+        body: ScrollConfiguration(
+          behavior: const ShowBarScrollBehavior(),
+          child: CustomScrollView(
+            slivers: [
+              const _Title(),
+              const _Content(),
+              SliverToBoxAdapter(
+                child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -116,32 +124,19 @@ class _Title extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InfoHeader(info: Info(label: appLocalizations.overrideMode)),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 16,
-              children: [
+            child: ConnectedButtonGroup<OverwriteType>(
+              items: [
                 for (final type in OverwriteType.values)
-                  CommonCard(
-                    isSelected: overwriteType == type,
-                    onPressed: () {
-                      _handleChangeType(ref, profileId, type);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        children: [
-                          Icon(_getIcon(type)),
-                          const SizedBox(width: 8),
-                          Flexible(child: Text(_getTitle(context, type))),
-                        ],
-                      ),
-                    ),
+                  ConnectedButtonGroupItem(
+                    value: type,
+                    label: _getTitle(context, type),
+                    icon: _getIcon(type),
                   ),
               ],
+              selected: overwriteType,
+              onSelected: (type) => _handleChangeType(ref, profileId, type),
             ),
           ),
           const SizedBox(height: 12),

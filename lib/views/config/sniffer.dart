@@ -114,7 +114,10 @@ class _SniffProtocolView extends ConsumerWidget {
       _snifferSelector((s) => s.sniff.containsKey(protocol)),
     );
     return ListView(
-      padding: sectionPagePadding,
+      padding: sectionPagePadding.copyWith(
+        bottom:
+            sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         generateSectionV3(
           isFirst: true,
@@ -185,7 +188,10 @@ class SnifferListView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     return ListView(
-      padding: sectionPagePadding,
+      padding: sectionPagePadding.copyWith(
+        bottom:
+            sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         generateSectionV3(isFirst: true, items: const [OverrideSnifferItem()]),
         generateSectionV3(

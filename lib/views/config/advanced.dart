@@ -148,7 +148,10 @@ class AdvancedConfigView extends StatelessWidget {
     return BaseScaffold(
       title: appLocalizations.advancedConfig,
       body: ListView(
-        padding: sectionPagePadding,
+        padding: sectionPagePadding.copyWith(
+          bottom:
+              sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [generateSectionV3(isFirst: true, items: items)],
       ),
     );

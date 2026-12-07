@@ -159,8 +159,10 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
     final contentExtent = rowCount * (getItemHeight(cardType) + 8);
     final groupStart = _groupOffsets.offsetOf(groupName);
     final animationMilliseconds = 100 + contentExtent * 0.25;
-    final animationDuration = Duration(
-      milliseconds: min(animationMilliseconds, isExpand ? 120 : 250).round(),
+    final animationDuration = context.motionDuration(
+      Duration(
+        milliseconds: min(animationMilliseconds, isExpand ? 120 : 250).round(),
+      ),
     );
     final rows = isExpand
         ? group.all.chunks(columns).toList()
@@ -222,7 +224,7 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
         if (animate)
           SliverAnimatedPaintExtent(
             duration: animationDuration,
-            curve: Curves.easeInOutCubic,
+            curve: Easing.standard,
             child: proxyList,
           )
         else
@@ -316,7 +318,7 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
           _controller.position.minScrollExtent,
           _controller.position.maxScrollExtent,
         ),
-        duration: const Duration(milliseconds: 300),
+        duration: context.motionDuration(const Duration(milliseconds: 300)),
         curve: Curves.easeIn,
       );
     }
@@ -393,8 +395,6 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
               }
               return CommonScrollBar(
                 controller: _controller,
-                thumbVisibility: true,
-                trackVisibility: true,
                 child: ScrollConfiguration(
                   behavior: const HiddenBarScrollBehavior(),
                   child: CustomScrollView(
@@ -566,8 +566,8 @@ class _ListHeaderState extends ConsumerState<ListHeader> {
   Widget build(BuildContext context) {
     final shadowColor = context.colorScheme.shadow;
     return AnimatedContainer(
-      duration: commonDuration,
-      curve: Curves.easeOutCubic,
+      duration: context.motionDuration(commonDuration),
+      curve: Easing.emphasizedDecelerate,
       decoration: ShapeDecoration(
         shape: _shape,
         shadows: [

@@ -1,5 +1,5 @@
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/common/shape.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +21,9 @@ class ColorSchemeBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final semanticLabel = primaryColor == null
+        ? context.appLocalizations.defaultText
+        : '#${primaryColor!.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
     return AspectRatio(
       aspectRatio: 1,
       child: PrimaryColorBox(
@@ -30,20 +33,20 @@ class ColorSchemeBox extends StatelessWidget {
             final colorScheme = Theme.of(context).colorScheme;
             return Stack(
               children: [
-                CommonCard(
-                  isSelected: isSelected,
-                  onPressed: onPressed,
-                  selectWidget: Container(
-                    alignment: Alignment.center,
-                    child: const SelectIcon(),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    child: ClipRSuperellipse(
-                      borderRadius: AppRadius.full,
-                      child: SizedBox(
-                        width: 72,
-                        height: 72,
+                Semantics(
+                  selected: isSelected ?? false,
+                  label: semanticLabel,
+                  child: CommonCard(
+                    isSelected: isSelected,
+                    onPressed: onPressed,
+                    selectWidget: Container(
+                      alignment: Alignment.center,
+                      child: const SelectIcon(),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      child: ClipRSuperellipse(
+                        borderRadius: AppRadius.full,
                         child: Grid(
                           crossAxisCount: 2,
                           children: [
@@ -66,10 +69,23 @@ class ColorSchemeBox extends StatelessWidget {
                   ),
                 ),
                 if (primaryColor == null)
-                  const Positioned(
+                  Positioned(
                     bottom: 4,
                     right: 4,
-                    child: Icon(Symbols.colorize, size: 20),
+                    child: IgnorePointer(
+                      child: Material(
+                        color: colorScheme.surfaceContainerHighest,
+                        shape: AppShape.circle,
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(
+                            Symbols.colorize,
+                            size: 16,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
               ],
             );

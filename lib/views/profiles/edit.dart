@@ -441,8 +441,9 @@ class _ProfileFileItem extends StatelessWidget {
   Widget _buildMetadata(BuildContext context, FileInfo fileInfo) {
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 2),
-      child: Row(
+      child: Wrap(
         spacing: 4,
+        runSpacing: 4,
         children: [
           MetaChip(label: fileInfo.size.traffic.show),
           MetaChip(

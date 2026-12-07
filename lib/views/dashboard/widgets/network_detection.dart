@@ -60,94 +60,103 @@ class NetworkDetection extends ConsumerWidget {
             ? () => ref.read(checkIpNumProvider.notifier).add()
             : null,
         onLongPress: () => copyText(context, ipInfo?.ip),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Stack(
           children: [
-            Container(
-              height: globalState.measure.titleMediumHeight + 12,
-              padding: baseInfoEdgeInsets.copyWith(bottom: 0),
-              child: Row(
-                mainAxisSize: MainAxisSize.max,
-                children: [
-                  ipInfo != null
-                      ? SizedBox(
-                          width: 20,
-                          child: Text(
-                            _countryCodeToEmoji(ipInfo.countryCode),
-                            style: emojiTextStyle,
-                          ),
-                        )
-                      : Icon(Symbols.network_check, color: titleTextStyle),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    flex: 1,
-                    child: TooltipText(
-                      text: Text(
-                        appLocalizations.networkDetection,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: descTextStyle,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: ExcludeFocus(
-                      child: IconButton(
-                        tooltip: networkDetection.isIpVisible
-                            ? appLocalizations.hide
-                            : appLocalizations.show,
-                        padding: EdgeInsets.zero,
-                        onPressed: ipInfo != null
-                            ? ref
-                                  .read(networkDetectionProvider.notifier)
-                                  .toggleIpVisibility
-                            : null,
-                        icon: Icon(
-                          size: 16.ap,
-                          networkDetection.isIpVisible
-                              ? Symbols.visibility
-                              : Symbols.visibility_off,
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: baseInfoEdgeInsets.copyWith(top: 0),
-              child: SizedBox(
-                height: globalState.measure.bodyMediumHeight + 2,
-                child: FadeThroughBox(
-                  child: ipInfo != null
-                      ? TooltipText(
+            Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  height: globalState.measure.titleMediumHeight + 12,
+                  padding: baseInfoEdgeInsets.copyWith(bottom: 0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.max,
+                    children: [
+                      ipInfo != null
+                          ? SizedBox(
+                              width: 20,
+                              child: Text(
+                                _countryCodeToEmoji(ipInfo.countryCode),
+                                style: emojiTextStyle,
+                              ),
+                            )
+                          : Icon(Symbols.network_check, color: titleTextStyle),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 1,
+                        child: TooltipText(
                           text: Text(
-                            _getIpText(ipInfo.ip, networkDetection.isIpVisible),
-                            style: context.textTheme.bodyMedium?.toLight
-                                .adjustSize(1),
+                            appLocalizations.networkDetection,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                          ),
-                        )
-                      : isLoading == false && ipInfo == null
-                      ? Text(
-                          appLocalizations.timeout,
-                          style: context.textTheme.bodyMedium
-                              ?.copyWith(color: Colors.red)
-                              .adjustSize(1),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : Container(
-                          padding: const EdgeInsets.all(2),
-                          child: const AspectRatio(
-                            aspectRatio: 1,
-                            child: CommonCircleLoading(),
+                            style: descTextStyle,
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 28),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: baseInfoEdgeInsets.copyWith(top: 0),
+                  child: SizedBox(
+                    height: globalState.measure.bodyMediumHeight + 2,
+                    child: FadeThroughBox(
+                      child: ipInfo != null
+                          ? TooltipText(
+                              text: Text(
+                                _getIpText(
+                                  ipInfo.ip,
+                                  networkDetection.isIpVisible,
+                                ),
+                                style: context.textTheme.bodyMedium?.toLight
+                                    .adjustSize(1),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )
+                          : isLoading == false && ipInfo == null
+                          ? Text(
+                              appLocalizations.timeout,
+                              style: context.textTheme.bodyMedium
+                                  ?.copyWith(color: Colors.red)
+                                  .adjustSize(1),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : Container(
+                              padding: const EdgeInsets.all(2),
+                              child: const AspectRatio(
+                                aspectRatio: 1,
+                                child: CommonCircleLoading(),
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Positioned(
+              top: 0,
+              right: 0,
+              child: IconButton(
+                tooltip: networkDetection.isIpVisible
+                    ? appLocalizations.hide
+                    : appLocalizations.show,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                onPressed: ipInfo != null
+                    ? ref
+                          .read(networkDetectionProvider.notifier)
+                          .toggleIpVisibility
+                    : null,
+                icon: Icon(
+                  networkDetection.isIpVisible
+                      ? Symbols.visibility
+                      : Symbols.visibility_off,
+                  size: 16.ap,
+                  color: context.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
