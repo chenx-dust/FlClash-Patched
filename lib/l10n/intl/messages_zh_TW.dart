@@ -512,6 +512,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "forceRestartCoreTip": MessageLookupByLibrary.simpleMessage(
       "確定要強制重新啟動核心嗎？",
     ),
+    "forwardMulticast": MessageLookupByLibrary.simpleMessage("轉發 UDP 群播"),
+    "forwardMulticastDesc": MessageLookupByLibrary.simpleMessage(
+      "透過 TUN 轉發 UDP 群播流量",
+    ),
     "fruitSaladScheme": MessageLookupByLibrary.simpleMessage("繽紛水果"),
     "general": MessageLookupByLibrary.simpleMessage("一般"),
     "generalDesc": MessageLookupByLibrary.simpleMessage("應用程式與核心的一般設定"),

@@ -223,6 +223,7 @@ _Tun _$TunFromJson(Map<String, dynamic> json) => _Tun(
         unknownValue: TunCongestionController.cubic,
       ) ??
       TunCongestionController.cubic,
+  forwardMulticast: json['forward-multicast'] as bool? ?? false,
   autoDetectInterface: json['auto-detect-interface'] as bool?,
   gso: json['gso'] as bool?,
   gsoMaxSize: (json['gso-max-size'] as num?)?.toInt(),
@@ -305,6 +306,7 @@ Map<String, dynamic> _$TunToJson(_Tun instance) => <String, dynamic>{
   'endpoint-independent-nat': instance.endpointIndependentNat,
   'congestion-controller':
       _$TunCongestionControllerEnumMap[instance.congestionController]!,
+  'forward-multicast': instance.forwardMulticast,
   'auto-detect-interface': ?instance.autoDetectInterface,
   'gso': ?instance.gso,
   'gso-max-size': ?instance.gsoMaxSize,

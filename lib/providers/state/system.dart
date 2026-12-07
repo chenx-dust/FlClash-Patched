@@ -286,6 +286,9 @@ SharedState sharedState(Ref ref) {
           (state) => state.tun.congestionController,
         ),
       ),
+      forwardMulticast: ref.watch(
+        patchClashConfigProvider.select((state) => state.tun.forwardMulticast),
+      ),
       recvMsgX: ref.watch(
         patchClashConfigProvider.select((state) => state.tun.recvMsgX),
       ),

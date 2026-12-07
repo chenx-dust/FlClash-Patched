@@ -574,6 +574,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "forceRestartCoreTip": MessageLookupByLibrary.simpleMessage(
       "コアを強制再起動してもよろしいですか？",
     ),
+    "forwardMulticast": MessageLookupByLibrary.simpleMessage("UDP マルチキャスト転送"),
+    "forwardMulticastDesc": MessageLookupByLibrary.simpleMessage(
+      "TUN 経由で UDP マルチキャスト通信を転送します",
+    ),
     "fruitSaladScheme": MessageLookupByLibrary.simpleMessage("フルーツサラダ"),
     "general": MessageLookupByLibrary.simpleMessage("一般"),
     "generalDesc": MessageLookupByLibrary.simpleMessage("アプリとコアの一般設定"),

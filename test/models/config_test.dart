@@ -58,6 +58,16 @@ void main() {
     }
   });
 
+  test('TUN forward multicast defaults to false and round-trips', () {
+    expect(const Tun().forwardMulticast, isFalse);
+    expect(Tun.fromJson({}).forwardMulticast, isFalse);
+    for (final enabled in [true, false]) {
+      final tun = Tun.fromJson({'forward-multicast': enabled});
+      expect(tun.forwardMulticast, enabled);
+      expect(roundTrip(tun.toJson, Tun.fromJson).forwardMulticast, enabled);
+    }
+  });
+
   test('desktop TUN keeps its own device and routes', () {
     const tun = Tun(device: 'tun-test', routeAddress: ['10.0.0.0/8']);
 

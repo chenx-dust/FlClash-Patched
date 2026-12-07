@@ -59,6 +59,7 @@ type tunSchema struct {
 	MTU                                   *uint32            `yaml:"mtu" json:"mtu"`
 	StrictRoute                           *bool              `yaml:"strict-route" json:"strict-route"`
 	DisableICMPForwarding                 *bool              `yaml:"disable-icmp-forwarding" json:"disable-icmp-forwarding"`
+	ForwardMulticast                      *bool              `yaml:"forward-multicast" json:"forward-multicast"`
 	EndpointIndependentNat                *bool              `yaml:"endpoint-independent-nat" json:"endpoint-independent-nat"`
 	RecvMsgX                              *bool              `yaml:"recvmsgx" json:"recvmsgx"`
 	SendMsgX                              *bool              `yaml:"sendmsgx" json:"sendmsgx"`

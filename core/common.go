@@ -256,6 +256,9 @@ func patchTun(target *LC.Tun, params *tunSchema) {
 	if params.DisableICMPForwarding != nil {
 		target.DisableICMPForwarding = *params.DisableICMPForwarding
 	}
+	if params.ForwardMulticast != nil {
+		target.ForwardMulticast = *params.ForwardMulticast
+	}
 	if params.EndpointIndependentNat != nil {
 		target.EndpointIndependentNat = *params.EndpointIndependentNat
 	}

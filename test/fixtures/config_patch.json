@@ -14,6 +14,7 @@
     "disable-icmp-forwarding": true,
     "endpoint-independent-nat": true,
     "congestion-controller": "bbr",
+    "forward-multicast": true,
     "auto-detect-interface": true,
     "gso": true,
     "gso-max-size": 65536,

@@ -552,6 +552,7 @@ void main() {
               disableIcmpForwarding: true,
               endpointIndependentNat: true,
               congestionController: TunCongestionController.bbr,
+              forwardMulticast: true,
             ),
           ),
         );
@@ -583,6 +584,7 @@ void main() {
       sharedState.vpnOptions?.congestionController,
       TunCongestionController.bbr,
     );
+    expect(sharedState.vpnOptions?.forwardMulticast, true);
     expect(sharedState.vpnOptions?.suspendSupport, false);
     expect(sharedState.vpnOptions?.includeAllNetworks, true);
     expect(sharedState.vpnOptions?.excludeLocalNetworks, false);

@@ -222,6 +222,7 @@ void main() {
       expect(config['mixed-port'], 7893);
       expect(config['allow-lan'], true);
       expect(config['tun']['congestion-controller'], 'cubic');
+      expect(config['tun']['forward-multicast'], false);
       expect(config['global-ua'], 'FlClash-Test');
       expect(config['profile']['store-selected'], false);
       expect(
@@ -264,6 +265,7 @@ void main() {
           disableIcmpForwarding: true,
           endpointIndependentNat: true,
           congestionController: TunCongestionController.bbr,
+          forwardMulticast: true,
         ),
         const Tun(),
       ]) {
@@ -278,6 +280,7 @@ void main() {
                 'strict-route': !tun.strictRoute,
                 'disable-icmp-forwarding': !tun.disableIcmpForwarding,
                 'endpoint-independent-nat': !tun.endpointIndependentNat,
+                'forward-multicast': !tun.forwardMulticast,
                 'route-exclude-address': ['192.168.0.0/16'],
               },
             },

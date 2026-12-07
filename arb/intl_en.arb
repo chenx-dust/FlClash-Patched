@@ -761,6 +761,8 @@
   "strictRouteDesc": "Use TUN strict routing mode",
   "icmpForwarding": "ICMP forwarding",
   "icmpForwardingDesc": "Enable ICMP ping",
+  "forwardMulticast": "Forward UDP multicast",
+  "forwardMulticastDesc": "Forward UDP multicast packets through TUN",
   "dnsHijack": "DNS hijack",
   "dnsHijackDesc": "Redirect DNS queries to the internal DNS module",
   "tunDnsMode": "System DNS mode",

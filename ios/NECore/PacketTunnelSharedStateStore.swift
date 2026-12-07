@@ -94,6 +94,7 @@ struct PacketTunnelVPNOptions: Decodable {
   let disableIcmpForwarding: Bool
   let endpointIndependentNat: Bool
   let congestionController: String
+  let forwardMulticast: Bool
   let recvMsgX: Bool
   let sendMsgX: Bool
   let includeAllNetworks: Bool
@@ -115,6 +116,7 @@ struct PacketTunnelVPNOptions: Decodable {
     case disableIcmpForwarding
     case endpointIndependentNat
     case congestionController
+    case forwardMulticast
     case recvMsgX
     case sendMsgX
     case includeAllNetworks
@@ -153,6 +155,10 @@ struct PacketTunnelVPNOptions: Decodable {
       String.self,
       forKey: .congestionController
     ) ?? ""
+    forwardMulticast = try container.decodeIfPresent(
+      Bool.self,
+      forKey: .forwardMulticast
+    ) ?? false
     recvMsgX = try container.decodeIfPresent(Bool.self, forKey: .recvMsgX) ?? true
     sendMsgX = try container.decodeIfPresent(Bool.self, forKey: .sendMsgX) ?? false
     includeAllNetworks = try container.decodeIfPresent(

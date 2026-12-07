@@ -20,6 +20,7 @@ object Core {
         val disableIcmpForwarding: Boolean,
         val endpointIndependentNat: Boolean,
         val congestionController: String,
+        val forwardMulticast: Boolean = false,
     ) {
         fun toJson(): String = JSONObject()
             .put("stack", stack)
@@ -29,6 +30,7 @@ object Core {
             .put("disableIcmpForwarding", disableIcmpForwarding)
             .put("endpointIndependentNat", endpointIndependentNat)
             .put("congestionController", congestionController)
+            .put("forwardMulticast", forwardMulticast)
             .toString()
     }
 

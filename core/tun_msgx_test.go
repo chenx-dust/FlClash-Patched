@@ -61,3 +61,26 @@ func TestPatchTunRoutingOptions(t *testing.T) {
 		t.Fatalf("routing options could not be reset: %+v", target)
 	}
 }
+
+func TestPatchTunForwardMulticast(t *testing.T) {
+	target := LC.Tun{}
+	var params tunSchema
+	if err := json.Unmarshal([]byte(`{"forward-multicast":true}`), &params); err != nil {
+		t.Fatal(err)
+	}
+	patchTun(&target, &params)
+	if !target.ForwardMulticast {
+		t.Fatal("forward-multicast was not applied")
+	}
+	patchTun(&target, &tunSchema{})
+	if !target.ForwardMulticast {
+		t.Fatal("omitted forward-multicast changed existing value")
+	}
+	if err := json.Unmarshal([]byte(`{"forward-multicast":false}`), &params); err != nil {
+		t.Fatal(err)
+	}
+	patchTun(&target, &params)
+	if target.ForwardMulticast {
+		t.Fatal("forward-multicast could not be reset")
+	}
+}

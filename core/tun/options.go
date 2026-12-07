@@ -8,6 +8,7 @@ type Options struct {
 	DNS                    string `json:"dns"`
 	MTU                    uint32 `json:"mtu"`
 	DisableICMPForwarding  bool   `json:"disableIcmpForwarding"`
+	ForwardMulticast       bool   `json:"forwardMulticast"`
 	EndpointIndependentNAT bool   `json:"endpointIndependentNat"`
 	CongestionController   string `json:"congestionController"`
 }

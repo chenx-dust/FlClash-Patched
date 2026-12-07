@@ -364,6 +364,30 @@ class TunCongestionControllerItem extends ConsumerWidget {
   }
 }
 
+class TunForwardMulticastItem extends ConsumerWidget {
+  const TunForwardMulticastItem({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stack = ref.watch(
+      patchClashConfigProvider.select((state) => state.tun.stack),
+    );
+    if (stack != TunStack.go) {
+      return Container();
+    }
+    return ConfigToggleItem(
+      title: (l) => l.forwardMulticast,
+      subtitle: (l) => l.forwardMulticastDesc,
+      selector: patchClashConfigProvider.select(
+        (state) => state.tun.forwardMulticast,
+      ),
+      onChanged: _tunWriter(
+        (state, value) => state.copyWith.tun(forwardMulticast: value),
+      ),
+    );
+  }
+}
+
 class TunStackItem extends ConsumerWidget {
   const TunStackItem({super.key});
 
@@ -424,7 +448,7 @@ class TunDeviceItem extends ConsumerWidget {
     final l = context.appLocalizations;
     return ListItem.input(
       title: Text(l.tunDevice),
-      subtitle: Text(device),
+      subtitle: Text(device, maxLines: 1, overflow: TextOverflow.ellipsis),
       dialogTitle: l.tunDevice,
       value: device,
       resetValue: appName,
@@ -552,11 +576,15 @@ class InterfaceNameItem extends ConsumerWidget {
     final value = mode == InterfaceNameMode.custom ? name : '';
     return ListItem.input(
       title: Text(l.interfaceNameMode),
-      subtitle: Text(switch (mode) {
-        InterfaceNameMode.follow => l.followProfile,
-        _ when value.isEmpty => l.interfaceNameDesc,
-        _ => value,
-      }),
+      subtitle: Text(
+        switch (mode) {
+          InterfaceNameMode.follow => l.followProfile,
+          _ when value.isEmpty => l.interfaceNameDesc,
+          _ => value,
+        },
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       dialogTitle: l.interfaceNameMode,
       value: value,
       resetValue: '',
@@ -650,6 +678,9 @@ List<Widget> networkOptionsItems({
   required bool isDesktop,
   required bool isMacOS,
   bool isIOS = false,
+  bool showCongestionController = true,
+  bool showForwardMulticast = false,
+  bool showRouteAddress = true,
 }) {
   return [
     if (isDesktop) ...[
@@ -663,14 +694,18 @@ List<Widget> networkOptionsItems({
     if (isDesktop) ...[const TunDnsModeItem(), const TunDnsHijackItem()],
     if (isMacOS || isIOS) ...[const RecvMsgXItem(), const SendMsgXItem()],
     const TunStackItem(),
-    const TunCongestionControllerItem(),
+    if (showCongestionController) const TunCongestionControllerItem(),
+    if (showForwardMulticast) const TunForwardMulticastItem(),
     const TunMtuItem(),
     if (isDesktop && !isMacOS) const TunDeviceItem(),
     // mihomo's DefaultSocketHook ignores interface-name on Android
     // (core/lib.go installHooks, vendored dialer.go), so this row only
     // applies on desktop.
     if (isDesktop) const InterfaceNameItem(),
-    if (!isDesktop) ...[const RouteModeItem(), const RouteAddressItem()],
+    if (!isDesktop) ...[
+      const RouteModeItem(),
+      if (showRouteAddress) const RouteAddressItem(),
+    ],
     if (isDesktop) const TunAdvancedItem(),
   ];
 }
@@ -682,6 +717,21 @@ class NetworkListView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     final version = ref.watch(versionProvider);
+    final showCongestionController = ref.watch(
+      patchClashConfigProvider.select(
+        (state) => state.tun.stack == TunStack.mips,
+      ),
+    );
+    final showForwardMulticast = ref.watch(
+      patchClashConfigProvider.select(
+        (state) => state.tun.stack == TunStack.go,
+      ),
+    );
+    final showRouteAddress = ref.watch(
+      networkSettingProvider.select(
+        (state) => state.routeMode != RouteMode.bypassPrivate,
+      ),
+    );
     final leadingVpn = system.isAndroid;
     return ListView(
       padding: sectionPagePadding,
@@ -713,6 +763,9 @@ class NetworkListView extends ConsumerWidget {
             isDesktop: system.isDesktop,
             isMacOS: system.isMacOS,
             isIOS: system.isIOS,
+            showCongestionController: showCongestionController,
+            showForwardMulticast: showForwardMulticast,
+            showRouteAddress: showRouteAddress,
           ),
         ),
         if (system.isIOS)

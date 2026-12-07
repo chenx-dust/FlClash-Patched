@@ -6325,6 +6325,26 @@ class AppLocalizations {
     );
   }
 
+  /// `Forward UDP multicast`
+  String get forwardMulticast {
+    return Intl.message(
+      'Forward UDP multicast',
+      name: 'forwardMulticast',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Forward UDP multicast packets through TUN`
+  String get forwardMulticastDesc {
+    return Intl.message(
+      'Forward UDP multicast packets through TUN',
+      name: 'forwardMulticastDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `DNS hijack`
   String get dnsHijack {
     return Intl.message('DNS hijack', name: 'dnsHijack', desc: '', args: []);

@@ -309,6 +309,7 @@ abstract class Tun with _$Tun {
       unknownEnumValue: TunCongestionController.cubic,
     )
     TunCongestionController congestionController,
+    @JsonKey(name: 'forward-multicast') @Default(false) bool forwardMulticast,
     // Null leaves the profile's own value in place when the TUN map is merged.
     @JsonKey(name: 'auto-detect-interface', includeIfNull: false)
     bool? autoDetectInterface,

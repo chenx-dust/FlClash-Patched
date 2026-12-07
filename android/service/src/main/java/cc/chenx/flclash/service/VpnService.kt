@@ -166,6 +166,7 @@ class VpnService : SystemVpnService(), ManagedService {
                             disableIcmpForwarding = options.disableIcmpForwarding,
                             endpointIndependentNat = options.endpointIndependentNat,
                             congestionController = options.congestionController.orEmpty(),
+                            forwardMulticast = options.forwardMulticast,
                         ),
                     ),
                 ) { "Core rejected the tun file descriptor" }

@@ -73,6 +73,7 @@ func Start(fd int, config Options) *sing_tun.Listener {
 		MTU:                    config.MTU,
 		FileDescriptor:         tunFd,
 		DisableICMPForwarding:  config.DisableICMPForwarding,
+		ForwardMulticast:       config.ForwardMulticast,
 		EndpointIndependentNat: config.EndpointIndependentNAT,
 		CongestionController:   config.CongestionController,
 		LoopbackAddress: []netip.Addr{

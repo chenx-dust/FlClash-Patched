@@ -728,6 +728,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "forceRestartCoreTip": MessageLookupByLibrary.simpleMessage(
       "Вы уверены, что хотите принудительно перезапустить ядро?",
     ),
+    "forwardMulticast": MessageLookupByLibrary.simpleMessage(
+      "Пересылка UDP-мультикаста",
+    ),
+    "forwardMulticastDesc": MessageLookupByLibrary.simpleMessage(
+      "Пересылать пакеты UDP-мультикаста через TUN",
+    ),
     "fruitSaladScheme": MessageLookupByLibrary.simpleMessage("Фруктовый микс"),
     "general": MessageLookupByLibrary.simpleMessage("Общие"),
     "generalDesc": MessageLookupByLibrary.simpleMessage(

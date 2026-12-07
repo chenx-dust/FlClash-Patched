@@ -100,6 +100,7 @@ abstract class VpnOptions with _$VpnOptions {
     @Default(TunCongestionController.cubic)
     @JsonKey(unknownEnumValue: TunCongestionController.cubic)
     TunCongestionController congestionController,
+    @Default(false) bool forwardMulticast,
     @Default(true) bool recvMsgX,
     @Default(true) bool sendMsgX,
     @Default(false) bool includeAllNetworks,

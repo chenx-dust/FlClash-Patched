@@ -496,6 +496,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "forceDomain": MessageLookupByLibrary.simpleMessage("强制嗅探域名"),
     "forceDomainDesc": MessageLookupByLibrary.simpleMessage("始终嗅探这些域名"),
     "forceRestartCoreTip": MessageLookupByLibrary.simpleMessage("您确定要强制重启核心吗？"),
+    "forwardMulticast": MessageLookupByLibrary.simpleMessage("转发 UDP 组播"),
+    "forwardMulticastDesc": MessageLookupByLibrary.simpleMessage(
+      "通过 TUN 转发 UDP 组播流量",
+    ),
     "fruitSaladScheme": MessageLookupByLibrary.simpleMessage("果缤纷"),
     "general": MessageLookupByLibrary.simpleMessage("通用"),
     "generalDesc": MessageLookupByLibrary.simpleMessage("应用与核心的通用设置"),

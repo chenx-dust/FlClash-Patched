@@ -171,6 +171,7 @@ _VpnOptions _$VpnOptionsFromJson(Map<String, dynamic> json) => _VpnOptions(
         unknownValue: TunCongestionController.cubic,
       ) ??
       TunCongestionController.cubic,
+  forwardMulticast: json['forwardMulticast'] as bool? ?? false,
   recvMsgX: json['recvMsgX'] as bool? ?? true,
   sendMsgX: json['sendMsgX'] as bool? ?? true,
   includeAllNetworks: json['includeAllNetworks'] as bool? ?? false,
@@ -200,6 +201,7 @@ Map<String, dynamic> _$VpnOptionsToJson(_VpnOptions instance) =>
       'endpointIndependentNat': instance.endpointIndependentNat,
       'congestionController':
           _$TunCongestionControllerEnumMap[instance.congestionController]!,
+      'forwardMulticast': instance.forwardMulticast,
       'recvMsgX': instance.recvMsgX,
       'sendMsgX': instance.sendMsgX,
       'includeAllNetworks': instance.includeAllNetworks,

@@ -28,6 +28,7 @@ data class VpnOptions(
     val disableIcmpForwarding: Boolean,
     val endpointIndependentNat: Boolean,
     val congestionController: String? = null,
+    val forwardMulticast: Boolean = false,
 )
 
 data class CIDR(

@@ -688,6 +688,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "forceRestartCoreTip": MessageLookupByLibrary.simpleMessage(
       "Are you sure you want to force restart the core?",
     ),
+    "forwardMulticast": MessageLookupByLibrary.simpleMessage(
+      "Forward UDP multicast",
+    ),
+    "forwardMulticastDesc": MessageLookupByLibrary.simpleMessage(
+      "Forward UDP multicast packets through TUN",
+    ),
     "fruitSaladScheme": MessageLookupByLibrary.simpleMessage("Fruit salad"),
     "general": MessageLookupByLibrary.simpleMessage("General"),
     "generalDesc": MessageLookupByLibrary.simpleMessage(

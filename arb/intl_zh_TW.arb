@@ -760,6 +760,8 @@
   "strictRouteDesc": "使用 TUN 嚴格路由模式",
   "icmpForwarding": "ICMP 轉發",
   "icmpForwardingDesc": "開啟後支援 ICMP Ping",
+  "forwardMulticast": "轉發 UDP 群播",
+  "forwardMulticastDesc": "透過 TUN 轉發 UDP 群播流量",
   "dnsHijack": "DNS 劫持",
   "dnsHijackDesc": "將 DNS 請求導入內部 DNS 模組",
   "tunDnsMode": "系統 DNS 模式",

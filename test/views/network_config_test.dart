@@ -173,6 +173,36 @@ void main() {
       },
     );
 
+    testWidgets('the forward multicast switch toggles on the go stack', (
+      tester,
+    ) async {
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith.tun(stack: TunStack.go));
+
+      await pumpItem(tester, const TunForwardMulticastItem());
+      expect(
+        container.read(patchClashConfigProvider).tun.forwardMulticast,
+        isFalse,
+      );
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(patchClashConfigProvider).tun.forwardMulticast,
+        isTrue,
+      );
+    });
+
+    testWidgets('the forward multicast switch is hidden off the go stack', (
+      tester,
+    ) async {
+      await pumpItem(tester, const TunForwardMulticastItem());
+
+      expect(find.byType(ListTile), findsNothing);
+    });
+
     testWidgets('the route mode picker writes the chosen mode', (tester) async {
       await pumpItem(tester, const RouteModeItem());
       final initial = container.read(networkSettingProvider).routeMode;
@@ -254,6 +284,24 @@ void main() {
       final items = networkOptionsItems(isDesktop: false, isMacOS: false);
       expect(items.whereType<TunStackItem>(), hasLength(1));
       expect(items.whereType<TunCongestionControllerItem>(), hasLength(1));
+    });
+
+    test('forward multicast appears only when enabled for the go stack', () {
+      for (final isDesktop in [true, false]) {
+        final shown = networkOptionsItems(
+          isDesktop: isDesktop,
+          isMacOS: false,
+          showForwardMulticast: true,
+        );
+        expect(shown.whereType<TunForwardMulticastItem>(), hasLength(1));
+
+        final hidden = networkOptionsItems(
+          isDesktop: isDesktop,
+          isMacOS: false,
+          showForwardMulticast: false,
+        );
+        expect(hidden.whereType<TunForwardMulticastItem>(), isEmpty);
+      }
     });
 
     test('the interface name row appears only on desktop', () {
