@@ -155,10 +155,7 @@ class _HomeShell extends ConsumerWidget {
                       NavigationDestination(
                         icon: NavDestinationAnchor(
                           label: item.label,
-                          child: IconTheme.merge(
-                            data: const IconThemeData(fill: 1, opticalSize: 24),
-                            child: item.icon,
-                          ),
+                          child: AnimatedIconTheme(child: item.icon),
                         ),
                         label: item.label.label,
                       ),
@@ -472,6 +469,8 @@ class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
     return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
       return IconThemeData(
         size: 24.0,
+        fill: states.contains(WidgetState.selected) ? 1.0 : 0.0,
+        opticalSize: 24.0,
         color: states.contains(WidgetState.disabled)
             ? _colors.onSurfaceVariant.opacity38
             : states.contains(WidgetState.selected)
@@ -490,12 +489,14 @@ class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
   @override
   WidgetStateProperty<TextStyle?>? get labelTextStyle {
     return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
+      final isSelected = states.contains(WidgetState.selected);
       final TextStyle style = _textTheme.labelMedium!;
-      return style.apply(
+      return style.copyWith(
         overflow: TextOverflow.ellipsis,
+        fontWeight: isSelected ? FontWeight.w600 : style.fontWeight,
         color: states.contains(WidgetState.disabled)
             ? _colors.onSurfaceVariant.opacity38
-            : states.contains(WidgetState.selected)
+            : isSelected
             ? _colors.onSurface
             : _colors.onSurfaceVariant,
       );

@@ -279,3 +279,35 @@ class _SizedRasterImage extends StatelessWidget {
     );
   }
 }
+
+class AnimatedIconTheme extends StatelessWidget {
+  final Duration duration;
+  final Curve curve;
+  final Widget child;
+
+  const AnimatedIconTheme({
+    super.key,
+    this.duration = Durations.short4,
+    this.curve = Easing.standard,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<IconThemeData>(
+      tween: _IconThemeDataTween(end: IconTheme.of(context)),
+      duration: context.motionDuration(duration),
+      curve: curve,
+      builder: (_, data, child) => IconTheme(data: data, child: child!),
+      child: child,
+    );
+  }
+}
+
+class _IconThemeDataTween extends Tween<IconThemeData> {
+  _IconThemeDataTween({super.end});
+
+  @override
+  IconThemeData lerp(double t) =>
+      IconThemeData.lerp(begin, end, t.clamp(0.0, 1.0));
+}

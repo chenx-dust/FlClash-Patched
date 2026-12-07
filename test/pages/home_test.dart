@@ -309,7 +309,7 @@ void main() {
         sidebarContainer.color,
         Theme.of(
           tester.element(find.byType(AppSidebarContainer)),
-        ).colorScheme.surfaceContainer,
+        ).colorScheme.surface,
       );
 
       await tester.tap(find.text('count: 0'));

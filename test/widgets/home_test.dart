@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/application.dart';
-import 'package:fl_clash/common/navigator.dart';
-
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
@@ -352,6 +351,177 @@ void main() {
     expect(pageView.scrollDirection, Axis.vertical);
     expect(pageView.physics, isA<NeverScrollableScrollPhysics>());
   });
+
+  testWidgets(
+    'mobile navigation animates icon fill between selected and unselected states',
+    (tester) async {
+      await tester.pumpWidget(_buildMobileHome());
+
+      final bar = find.byType(NavigationBar);
+      final initialHome = _resolveIconTheme(tester, bar, Symbols.home);
+      final initialFolder = _resolveIconTheme(tester, bar, Symbols.folder);
+      expect(initialHome.fill, 1.0);
+      expect(initialHome.opticalSize, 24);
+      expect(initialFolder.fill, 0.0);
+      expect(initialFolder.opticalSize, 24);
+
+      await tester.tap(
+        find.descendant(of: bar, matching: find.byIcon(Symbols.folder)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final midHome = _resolveIconTheme(tester, bar, Symbols.home);
+      final midFolder = _resolveIconTheme(tester, bar, Symbols.folder);
+      expect(midHome.fill, inExclusiveRange(0.0, 1.0));
+      expect(midFolder.fill, inExclusiveRange(0.0, 1.0));
+
+      await tester.pumpAndSettle();
+
+      final settledHome = _resolveIconTheme(tester, bar, Symbols.home);
+      final settledFolder = _resolveIconTheme(tester, bar, Symbols.folder);
+      expect(settledHome.fill, 0.0);
+      expect(settledFolder.fill, 1.0);
+    },
+  );
+
+  testWidgets(
+    'desktop navigation rail animates icon fill between selected and unselected states',
+    (tester) async {
+      await tester.pumpWidget(_buildHome(const Size(1000, 800)));
+
+      final rail = find.byType(NavigationRail);
+      final initialHome = _resolveIconTheme(tester, rail, Symbols.home);
+      final initialFolder = _resolveIconTheme(tester, rail, Symbols.folder);
+      expect(initialHome.fill, 1.0);
+      expect(initialHome.opticalSize, 24);
+      expect(initialFolder.fill, 0.0);
+      expect(initialFolder.opticalSize, 24);
+
+      await tester.tap(
+        find.descendant(of: rail, matching: find.byIcon(Symbols.folder)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final midHome = _resolveIconTheme(tester, rail, Symbols.home);
+      final midFolder = _resolveIconTheme(tester, rail, Symbols.folder);
+      expect(midHome.fill, inExclusiveRange(0.0, 1.0));
+      expect(midFolder.fill, inExclusiveRange(0.0, 1.0));
+
+      await tester.pumpAndSettle();
+
+      final settledHome = _resolveIconTheme(tester, rail, Symbols.home);
+      final settledFolder = _resolveIconTheme(tester, rail, Symbols.folder);
+      expect(settledHome.fill, 0.0);
+      expect(settledFolder.fill, 1.0);
+    },
+  );
+
+  testWidgets(
+    'navigation icon fill switches immediately when animations are disabled',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+
+      await tester.pumpWidget(_buildMobileHome());
+
+      final bar = find.byType(NavigationBar);
+      await tester.tap(
+        find.descendant(of: bar, matching: find.byIcon(Symbols.folder)),
+      );
+      await tester.pump();
+
+      final home = _resolveIconTheme(tester, bar, Symbols.home);
+      final folder = _resolveIconTheme(tester, bar, Symbols.folder);
+      expect(home.fill, 0.0);
+      expect(folder.fill, 1.0);
+    },
+  );
+
+  testWidgets(
+    'mobile navigation bar labels follow MD3 typography and styling',
+    (tester) async {
+      await tester.pumpWidget(_buildMobileHome());
+
+      final bar = find.byType(NavigationBar);
+      final mobileTheme = Theme.of(tester.element(bar));
+      final labelMedium = mobileTheme.textTheme.labelMedium!;
+      final selectedBarText = tester.widget<Text>(
+        find.descendant(
+          of: bar,
+          matching: find.text(PageLabel.dashboard.label),
+        ),
+      );
+      final unselectedBarText = tester.widget<Text>(
+        find.descendant(of: bar, matching: find.text(PageLabel.profiles.label)),
+      );
+      expect(selectedBarText.style?.fontSize, labelMedium.fontSize);
+      expect(selectedBarText.style?.fontWeight, FontWeight.w600);
+      expect(selectedBarText.style?.color, mobileTheme.colorScheme.onSurface);
+      expect(selectedBarText.style?.overflow, TextOverflow.ellipsis);
+      expect(unselectedBarText.style?.fontSize, labelMedium.fontSize);
+      expect(unselectedBarText.style?.fontWeight, labelMedium.fontWeight);
+      expect(
+        unselectedBarText.style?.color,
+        mobileTheme.colorScheme.onSurfaceVariant,
+      );
+      expect(unselectedBarText.style?.overflow, TextOverflow.ellipsis);
+    },
+  );
+
+  testWidgets(
+    'desktop navigation rail labels follow MD3 typography and styling',
+    (tester) async {
+      await tester.pumpWidget(_buildHome(const Size(1000, 800)));
+
+      final railFinder = find.byType(NavigationRail);
+      final rail = tester.widget<NavigationRail>(railFinder);
+      final desktopTheme = Theme.of(tester.element(railFinder));
+      final desktopLabelMedium = desktopTheme.textTheme.labelMedium!;
+      expect(rail.minExtendedWidth, isNull);
+      expect(
+        rail.selectedLabelTextStyle?.fontSize,
+        desktopLabelMedium.fontSize,
+      );
+      expect(rail.selectedLabelTextStyle?.fontWeight, FontWeight.w600);
+      expect(
+        rail.selectedLabelTextStyle?.color,
+        desktopTheme.colorScheme.onSurface,
+      );
+      expect(
+        rail.unselectedLabelTextStyle?.fontSize,
+        desktopLabelMedium.fontSize,
+      );
+      expect(
+        rail.unselectedLabelTextStyle?.fontWeight,
+        desktopLabelMedium.fontWeight,
+      );
+      expect(
+        rail.unselectedLabelTextStyle?.color,
+        desktopTheme.colorScheme.onSurfaceVariant,
+      );
+      for (final destination in rail.destinations) {
+        final labelText = destination.label as Text;
+        expect(labelText.maxLines, 1);
+        expect(labelText.overflow, TextOverflow.ellipsis);
+      }
+    },
+  );
+}
+
+IconThemeData _resolveIconTheme(
+  WidgetTester tester,
+  Finder containerFinder,
+  IconData iconData,
+) {
+  final element = tester.element(
+    find.descendant(of: containerFinder, matching: find.byIcon(iconData)),
+  );
+  return IconTheme.of(element);
 }
 
 Widget _buildMobileHome() {

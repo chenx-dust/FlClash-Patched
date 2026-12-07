@@ -8,6 +8,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/animated_visibility.dart';
 import 'package:fl_clash/widgets/focus.dart';
+import 'package:fl_clash/widgets/icon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -178,8 +179,13 @@ class _SidebarRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelStyle = context.textTheme.labelLarge!.copyWith(
+    final labelStyle = context.textTheme.labelMedium!;
+    final selectedLabelStyle = labelStyle.copyWith(
       color: context.colorScheme.onSurface,
+      fontWeight: FontWeight.w600,
+    );
+    final unselectedLabelStyle = labelStyle.copyWith(
+      color: context.colorScheme.onSurfaceVariant,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,21 +193,33 @@ class _SidebarRail extends StatelessWidget {
         Expanded(
           child: NavigationRail(
             scrollable: true,
-            minExtendedWidth: 200,
             backgroundColor: Colors.transparent,
-            selectedLabelTextStyle: labelStyle,
-            unselectedLabelTextStyle: labelStyle,
+            selectedLabelTextStyle: selectedLabelStyle,
+            unselectedLabelTextStyle: unselectedLabelStyle,
+            selectedIconTheme: IconThemeData(
+              size: 24.0,
+              fill: 1.0,
+              opticalSize: 24.0,
+              color: context.colorScheme.onSecondaryContainer,
+            ),
+            unselectedIconTheme: IconThemeData(
+              size: 24.0,
+              fill: 0.0,
+              opticalSize: 24.0,
+              color: context.colorScheme.onSurfaceVariant,
+            ),
             destinations: [
               for (final item in items)
                 NavigationRailDestination(
                   icon: NavDestinationAnchor(
                     label: item.label,
-                    child: IconTheme.merge(
-                      data: const IconThemeData(fill: 1, opticalSize: 24),
-                      child: item.icon,
-                    ),
+                    child: AnimatedIconTheme(child: item.icon),
                   ),
-                  label: Text(item.label.label),
+                  label: Text(
+                    item.label.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
             ],
             onDestinationSelected: onSelected,
@@ -231,7 +249,7 @@ class AppSidebarContainer extends ConsumerWidget {
     required BuildContext context,
     required Widget child,
   }) {
-    return Material(color: context.colorScheme.surfaceContainer, child: child);
+    return Material(color: context.colorScheme.surface, child: child);
   }
 
   void _updateSideBarWidth(WidgetRef ref, double contentWidth) {
@@ -271,7 +289,7 @@ class AppSidebarContainer extends ConsumerWidget {
     final currentIndex = navigationState.currentIndex;
     final showLabel = ref.watch(appSettingProvider).showLabel;
     return Container(
-      color: context.colorScheme.surfaceContainer,
+      color: context.colorScheme.surface,
       child: Row(
         children: [
           AnimatedVisibility.sidebar(
