@@ -303,7 +303,7 @@ void main() {
 
     await tester.tap(find.text(l10n.delete));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.confirm));
+    await tester.tap(find.widgetWithText(TextButton, l10n.delete));
     await tester.pumpAndSettle();
 
     expect(harness.rules.deletes, [rule.id]);

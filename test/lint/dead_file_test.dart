@@ -14,6 +14,8 @@ final _declaration = RegExp(
   multiLine: true,
 );
 
+String _normalizePath(String path) => path.replaceAll('\\', '/');
+
 Iterable<File> _dartFiles({required bool includeGenerated}) sync* {
   for (final root in ['lib', 'test', 'tool', 'plugins']) {
     final directory = Directory(root);
@@ -21,11 +23,12 @@ Iterable<File> _dartFiles({required bool includeGenerated}) sync* {
       fail('$root no longer exists; update this test.');
     }
     for (final entity in directory.listSync(recursive: true)) {
-      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final path = _normalizePath(entity.path);
+      if (entity is! File || !path.endsWith('.dart')) continue;
       final generated =
-          entity.path.endsWith('.g.dart') ||
-          entity.path.endsWith('.freezed.dart') ||
-          entity.path.contains('/generated/');
+          path.endsWith('.g.dart') ||
+          path.endsWith('.freezed.dart') ||
+          path.contains('/generated/');
       if (generated && !includeGenerated) continue;
       yield entity;
     }
@@ -49,11 +52,11 @@ void main() {
     // notifier is reached through the provider its annotation generates.
     final consumers = {
       for (final file in _dartFiles(includeGenerated: true))
-        file.path: file.readAsStringSync(),
+        _normalizePath(file.path): file.readAsStringSync(),
     };
     final sources = {
       for (final file in _dartFiles(includeGenerated: false))
-        file.path: consumers[file.path]!,
+        _normalizePath(file.path): consumers[_normalizePath(file.path)]!,
     };
     final barrels = {
       for (final MapEntry(key: path, value: source) in sources.entries)
