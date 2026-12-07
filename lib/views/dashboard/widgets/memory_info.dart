@@ -12,6 +12,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'dashboard_action_card.dart';
+
 class MemoryInfo extends ConsumerStatefulWidget {
   final Future<CoreMemoryInfo> Function()? memoryReader;
 
@@ -95,89 +97,41 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final titleColor = context.colorScheme.onSurfaceVariant;
-    final titleStyle = context.textTheme.titleSmall?.copyWith(
-      color: titleColor,
-    );
     return SizedBox(
       height: getWidgetHeight(1),
       child: RepaintBoundary(
-        child: CommonCard(
-          radius: AppCorner.lg,
+        child: DashboardActionCard(
           onLongPress: _showDetails,
           onPressed: () {
             _core.requestGc();
           },
-          child: Stack(
-            children: [
-              Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    height: globalState.measure.titleMediumHeight + 12,
-                    padding: baseInfoEdgeInsets.copyWith(bottom: 0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.max,
-                      children: [
-                        Icon(Symbols.memory, color: titleColor),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          flex: 1,
-                          child: TooltipText(
-                            text: Text(
-                              appLocalizations.memoryInfo,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: titleStyle,
-                            ),
-                          ),
+          leading: Icon(Symbols.memory, color: titleColor),
+          title: appLocalizations.memoryInfo,
+          actionIcon: Symbols.info,
+          actionTooltip: appLocalizations.details(appLocalizations.memoryInfo),
+          onActionPressed: _showDetails,
+          child: Container(
+            padding: baseInfoEdgeInsets.copyWith(top: 0),
+            child: SizedBox(
+              height: globalState.measure.bodyMediumHeight + 2,
+              child: ValueListenableBuilder(
+                valueListenable: _memoryStateNotifier,
+                builder: (_, memory, _) {
+                  return FadeThroughBox(
+                    child: TooltipText(
+                      text: Text(
+                        _formatMemory(memory.data?.total ?? 0),
+                        style: context.textTheme.bodyMedium?.toLight.adjustSize(
+                          1,
                         ),
-                        const SizedBox(width: 28),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: baseInfoEdgeInsets.copyWith(top: 0),
-                    child: SizedBox(
-                      height: globalState.measure.bodyMediumHeight + 2,
-                      child: ValueListenableBuilder(
-                        valueListenable: _memoryStateNotifier,
-                        builder: (_, memory, _) {
-                          return FadeThroughBox(
-                            child: TooltipText(
-                              text: Text(
-                                _formatMemory(memory.data?.total ?? 0),
-                                style: context.textTheme.bodyMedium?.toLight
-                                    .adjustSize(1),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          );
-                        },
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
-              Positioned(
-                top: 0,
-                right: 0,
-                child: IconButton(
-                  tooltip: appLocalizations.details(
-                    appLocalizations.memoryInfo,
-                  ),
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  style: IconButton.styleFrom(
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                  ),
-                  onPressed: _showDetails,
-                  icon: Icon(Symbols.info, size: 16.ap, color: titleColor),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'dashboard_action_card.dart';
 import 'traffic_details.dart';
 
 class TrafficUsage extends StatelessWidget {
@@ -26,69 +27,28 @@ class TrafficUsage extends StatelessWidget {
     return SizedBox(
       height: getWidgetHeight(2),
       child: RepaintBoundary(
-        child: CommonCard(
-          radius: AppCorner.lg,
+        child: DashboardActionCard(
           onPressed: () => _showDetails(context),
           onLongPress: () => _showDetails(context),
-          child: Column(
-            children: [
-              Container(
-                height:
-                    max(20, globalState.measure.titleSmallHeight) +
-                    baseInfoEdgeInsets.top,
-                padding: baseInfoEdgeInsets.copyWith(bottom: 0),
-                child: Row(
-                  children: [
-                    Icon(
-                      Symbols.data_usage,
-                      color: context.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: TooltipText(
-                        text: Text(
-                          appLocalizations.trafficUsage,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.textTheme.titleSmall?.copyWith(
-                            color: context.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    AspectRatio(
-                      aspectRatio: 1,
-                      child: ExcludeFocus(
-                        child: IconButton(
-                          tooltip: appLocalizations.details(
-                            appLocalizations.trafficUsage,
-                          ),
-                          padding: EdgeInsets.zero,
-                          onPressed: () => _showDetails(context),
-                          icon: Icon(
-                            Symbols.info,
-                            size: 16.ap,
-                            color: context.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Consumer(
-                  builder: (_, ref, _) {
-                    final totalTraffic = ref.watch(totalTrafficProvider);
-                    return _TrafficUsageBody(
-                      up: totalTraffic.up,
-                      down: totalTraffic.down,
-                    );
-                  },
-                ),
-              ),
-            ],
+          leading: Icon(
+            Symbols.data_usage,
+            color: context.colorScheme.onSurfaceVariant,
+          ),
+          title: appLocalizations.trafficUsage,
+          actionIcon: Symbols.info,
+          actionTooltip: appLocalizations.details(
+            appLocalizations.trafficUsage,
+          ),
+          onActionPressed: () => _showDetails(context),
+          expandChild: true,
+          child: Consumer(
+            builder: (_, ref, _) {
+              final totalTraffic = ref.watch(totalTrafficProvider);
+              return _TrafficUsageBody(
+                up: totalTraffic.up,
+                down: totalTraffic.down,
+              );
+            },
           ),
         ),
       ),

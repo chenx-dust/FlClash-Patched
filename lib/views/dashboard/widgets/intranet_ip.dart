@@ -9,6 +9,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'dashboard_action_card.dart';
+
 class IntranetIP extends ConsumerWidget {
   const IntranetIP({super.key});
 
@@ -20,75 +22,44 @@ class IntranetIP extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     final localIp = ref.watch(localIpProvider);
-    final titleTextStyle = context.colorScheme.onSurfaceVariant;
-    final descTextStyle = context.textTheme.titleSmall?.copyWith(
-      color: context.colorScheme.onSurfaceVariant,
-    );
+    final titleColor = context.colorScheme.onSurfaceVariant;
     return SizedBox(
       height: getWidgetHeight(1),
-      child: CommonCard(
-        radius: AppCorner.lg,
+      child: DashboardActionCard(
         onPressed: _showInterfaceIpDialog,
         onLongPress: _showInterfaceIpDialog,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              height: globalState.measure.titleMediumHeight + 12,
-              padding: baseInfoEdgeInsets.copyWith(bottom: 0),
-              child: Row(
-                mainAxisSize: MainAxisSize.max,
-                children: [
-                  Icon(Symbols.devices, color: titleTextStyle),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    flex: 1,
-                    child: TooltipText(
+        leading: Icon(Symbols.devices, color: titleColor),
+        title: appLocalizations.intranetIP,
+        actionIcon: Symbols.info,
+        actionTooltip: appLocalizations.details(appLocalizations.intranetIP),
+        onActionPressed: _showInterfaceIpDialog,
+        child: Container(
+          padding: baseInfoEdgeInsets.copyWith(top: 0),
+          child: SizedBox(
+            height: globalState.measure.bodyMediumHeight + 2,
+            child: FadeThroughBox(
+              child: localIp != null
+                  ? TooltipText(
                       text: Text(
-                        appLocalizations.intranetIP,
+                        localIp.isNotEmpty
+                            ? localIp
+                            : appLocalizations.noNetwork,
+                        style: context.textTheme.bodyMedium?.toLight.adjustSize(
+                          1,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: descTextStyle,
+                      ),
+                    )
+                  : Container(
+                      padding: const EdgeInsets.all(2),
+                      child: const AspectRatio(
+                        aspectRatio: 1,
+                        child: CommonCircleLoading(),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Symbols.info,
-                    size: 16.ap,
-                    color: context.colorScheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
             ),
-            Container(
-              padding: baseInfoEdgeInsets.copyWith(top: 0),
-              child: SizedBox(
-                height: globalState.measure.bodyMediumHeight + 2,
-                child: FadeThroughBox(
-                  child: localIp != null
-                      ? TooltipText(
-                          text: Text(
-                            localIp.isNotEmpty
-                                ? localIp
-                                : appLocalizations.noNetwork,
-                            style: context.textTheme.bodyMedium?.toLight
-                                .adjustSize(1),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        )
-                      : Container(
-                          padding: const EdgeInsets.all(2),
-                          child: const AspectRatio(
-                            aspectRatio: 1,
-                            child: CommonCircleLoading(),
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
