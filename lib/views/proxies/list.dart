@@ -91,7 +91,7 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
         currentOffset += rowCount * rowExtent;
       }
     }
-    return GroupOffsets(groups, offsets);
+    return GroupOffsets(groups, offsets, totalExtent: currentOffset);
   }
 
   Widget _buildProxyRow({
@@ -393,8 +393,10 @@ class ProxiesListViewState extends ConsumerState<ProxiesListView> {
                   });
                 }
               }
-              return CommonScrollBar(
+              return FloatingScrollbar(
                 controller: _controller,
+                hintBuilder: (fraction) =>
+                    _groupOffsets.groupAtFraction(fraction)?.name ?? '',
                 child: ScrollConfiguration(
                   behavior: const HiddenBarScrollBehavior(),
                   child: CustomScrollView(

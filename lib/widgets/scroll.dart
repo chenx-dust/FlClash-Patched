@@ -8,9 +8,11 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'inherited.dart';
+import 'text.dart';
 
 const _thumbThickness = 6.0;
 const _fabZoneGap = 8.0;
+const _hintMaxWidth = 280.0;
 
 class CommonScrollBar extends StatelessWidget {
   final ScrollController? controller;
@@ -207,20 +209,28 @@ class _FloatingScrollbarState extends State<FloatingScrollbar> {
                 controller: widget.controller,
                 child: widget.child,
               ),
-              if (label != null)
+              if (label != null && label.isNotEmpty)
                 Positioned(
                   right: 12,
                   top: top,
                   child: FractionalTranslation(
                     translation: const Offset(0, -0.5),
                     child: IgnorePointer(
-                      child: _MeasureSize(
-                        onChanged: (size) {
-                          if (mounted && size.height != _pillHeight) {
-                            setState(() => _pillHeight = size.height);
-                          }
-                        },
-                        child: _ScrollbarHintPill(label: label),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: max(
+                            0.0,
+                            min(constraints.maxWidth - 24, _hintMaxWidth),
+                          ),
+                        ),
+                        child: _MeasureSize(
+                          onChanged: (size) {
+                            if (mounted && size.height != _pillHeight) {
+                              setState(() => _pillHeight = size.height);
+                            }
+                          },
+                          child: _ScrollbarHintPill(label: label),
+                        ),
                       ),
                     ),
                   ),
@@ -241,6 +251,9 @@ class _ScrollbarHintPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
+    final style = context.textTheme.labelMedium?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
     return DecoratedBox(
       key: const ValueKey('scrollbarHintPill'),
       decoration: ShapeDecoration(
@@ -251,12 +264,19 @@ class _ScrollbarHintPill extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Text(
-          label,
-          style: context.textTheme.labelMedium?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
+        child: getFirstEmoji(label).isNotEmpty
+            ? EmojiText(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              )
+            : Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
       ),
     );
   }
