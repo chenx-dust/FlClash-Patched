@@ -2,9 +2,9 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ProxiesSetting extends StatelessWidget {
   const ProxiesSetting({super.key});
@@ -81,39 +81,79 @@ class ProxiesSetting extends StatelessWidget {
     };
   }
 
-  List<Widget> _buildStyleSetting(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return generateSection(
-      isFirst: true,
-      title: appLocalizations.style,
-      items: [
-        SingleChildScrollView(
+  Widget _buildChipSection<T>({
+    required String title,
+    required List<T> values,
+    required T Function(WidgetRef ref) select,
+    required void Function(WidgetRef ref, T value) onSelected,
+    required String Function(T value) labelBuilder,
+    IconData Function(T value)? iconBuilder,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListHeader(title: title),
+        Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
+          child: Consumer(
+            builder: (_, ref, _) {
+              final selectedValue = select(ref);
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final item in values)
+                    ChoiceChip(
+                      avatar: iconBuilder != null
+                          ? Icon(iconBuilder(item), size: 18)
+                          : null,
+                      showCheckmark: iconBuilder == null,
+                      label: Text(labelBuilder(item)),
+                      selected: selectedValue == item,
+                      onSelected: (_) => onSelected(ref, item),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStyleSetting(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListHeader(
+          title: appLocalizations.style,
+          padding: listHeaderPadding.copyWith(top: 8.ap),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Consumer(
             builder: (_, ref, _) {
               final proxiesType = ref.watch(
                 proxiesStyleSettingProvider.select((state) => state.type),
               );
-              return Wrap(
-                spacing: 16,
-                children: [
+              return ConnectedButtonGroup<ProxiesType>(
+                items: [
                   for (final item in ProxiesType.values)
-                    SettingInfoCard(
-                      Info(
-                        label: item.label,
-                        iconData: _getIconWithProxiesType(item),
-                      ),
-                      isSelected: proxiesType == item,
-                      onPressed: () {
-                        ref.read(proxiesStyleSettingProvider.notifier).update((
-                          state,
-                        ) {
-                          return state.copyWith(type: item);
-                        });
-                      },
+                    ConnectedButtonGroupItem<ProxiesType>(
+                      value: item,
+                      icon: _getIconWithProxiesType(item),
+                      label: item.label,
                     ),
                 ],
+                selected: proxiesType,
+                onSelected: (value) {
+                  ref.read(proxiesStyleSettingProvider.notifier).update((
+                    state,
+                  ) {
+                    return state.copyWith(type: value);
+                  });
+                },
               );
             },
           ),
@@ -122,230 +162,100 @@ class ProxiesSetting extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildSortSetting(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return generateSection(
-      title: appLocalizations.sort,
-      items: [
-        SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          child: Consumer(
-            builder: (_, ref, _) {
-              final sortType = ref.watch(
-                proxiesStyleSettingProvider.select((state) => state.sortType),
-              );
-              return Wrap(
-                spacing: 16,
-                children: [
-                  for (final item in ProxiesSortType.values)
-                    SettingInfoCard(
-                      Info(
-                        label: _getStringProxiesSortType(context, item),
-                        iconData: _getIconWithProxiesSortType(item),
-                      ),
-                      isSelected: sortType == item,
-                      onPressed: () {
-                        ref.read(proxiesStyleSettingProvider.notifier).update((
-                          state,
-                        ) {
-                          return state.copyWith(sortType: item);
-                        });
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+  Widget _buildSortSetting(BuildContext context) {
+    return _buildChipSection<ProxiesSortType>(
+      title: context.appLocalizations.sort,
+      values: ProxiesSortType.values,
+      select: (ref) => ref.watch(
+        proxiesStyleSettingProvider.select((state) => state.sortType),
+      ),
+      onSelected: (ref, item) {
+        ref.read(proxiesStyleSettingProvider.notifier).update((state) {
+          return state.copyWith(sortType: item);
+        });
+      },
+      labelBuilder: (item) => _getStringProxiesSortType(context, item),
+      iconBuilder: _getIconWithProxiesSortType,
     );
   }
 
-  List<Widget> _buildSizeSetting(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return generateSection(
-      title: appLocalizations.size,
-      items: [
-        SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          child: Consumer(
-            builder: (_, ref, _) {
-              final cardType = ref.watch(
-                proxiesStyleSettingProvider.select((state) => state.cardType),
-              );
-              return Wrap(
-                spacing: 16,
-                children: [
-                  for (final item in ProxyCardType.values)
-                    SettingTextCard(
-                      item.label,
-                      isSelected: item == cardType,
-                      onPressed: () {
-                        ref.read(proxiesStyleSettingProvider.notifier).update((
-                          state,
-                        ) {
-                          return state.copyWith(cardType: item);
-                        });
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+  Widget _buildSizeSetting(BuildContext context) {
+    return _buildChipSection<ProxyCardType>(
+      title: context.appLocalizations.size,
+      values: ProxyCardType.values,
+      select: (ref) => ref.watch(
+        proxiesStyleSettingProvider.select((state) => state.cardType),
+      ),
+      onSelected: (ref, item) {
+        ref.read(proxiesStyleSettingProvider.notifier).update((state) {
+          return state.copyWith(cardType: item);
+        });
+      },
+      labelBuilder: (item) => item.label,
     );
   }
 
-  List<Widget> _buildLayoutSetting(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return generateSection(
-      title: appLocalizations.layout,
-      items: [
-        SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          child: Consumer(
-            builder: (_, ref, _) {
-              final layout = ref.watch(
-                proxiesStyleSettingProvider.select((state) => state.layout),
-              );
-              return Wrap(
-                spacing: 16,
-                children: [
-                  for (final item in ProxiesLayout.values)
-                    SettingTextCard(
-                      getTextForProxiesLayout(context, item),
-                      isSelected: item == layout,
-                      onPressed: () {
-                        ref.watch(proxiesStyleSettingProvider.notifier).update((
-                          state,
-                        ) {
-                          return state.copyWith(layout: item);
-                        });
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+  Widget _buildLayoutSetting(BuildContext context) {
+    return _buildChipSection<ProxiesLayout>(
+      title: context.appLocalizations.layout,
+      values: ProxiesLayout.values,
+      select: (ref) => ref.watch(
+        proxiesStyleSettingProvider.select((state) => state.layout),
+      ),
+      onSelected: (ref, item) {
+        ref.read(proxiesStyleSettingProvider.notifier).update((state) {
+          return state.copyWith(layout: item);
+        });
+      },
+      labelBuilder: (item) => getTextForProxiesLayout(context, item),
     );
   }
 
-  List<Widget> _buildGroupStyleSetting(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return generateSection(
-      title: appLocalizations.iconStyle,
-      items: [
-        SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          child: Consumer(
-            builder: (_, ref, _) {
-              final iconStyle = ref.watch(
-                proxiesStyleSettingProvider.select((state) => state.iconStyle),
-              );
-              return Wrap(
-                spacing: 16,
-                children: [
-                  for (final item in ProxiesIconStyle.values)
-                    SettingTextCard(
-                      _getTextWithProxiesIconStyle(context, item),
-                      isSelected: iconStyle == item,
-                      onPressed: () {
-                        ref.read(proxiesStyleSettingProvider.notifier).update((
-                          state,
-                        ) {
-                          return state.copyWith(iconStyle: item);
-                        });
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+  Widget _buildGroupStyleSetting(BuildContext context) {
+    return _buildChipSection<ProxiesIconStyle>(
+      title: context.appLocalizations.iconStyle,
+      values: ProxiesIconStyle.values,
+      select: (ref) => ref.watch(
+        proxiesStyleSettingProvider.select((state) => state.iconStyle),
+      ),
+      onSelected: (ref, item) {
+        ref.read(proxiesStyleSettingProvider.notifier).update((state) {
+          return state.copyWith(iconStyle: item);
+        });
+      },
+      labelBuilder: (item) => _getTextWithProxiesIconStyle(context, item),
     );
   }
 
-  List<Widget> _buildListHeaderStyleSetting(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return generateSection(
-      title: appLocalizations.header,
-      items: [
-        SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          child: Consumer(
-            builder: (_, ref, _) {
-              final listHeaderStyle = ref.watch(
-                proxiesStyleSettingProvider.select(
-                  (state) => state.listHeaderStyle,
-                ),
-              );
-              return Wrap(
-                spacing: 16,
-                children: [
-                  for (final item in ProxiesListHeaderStyle.values)
-                    SettingTextCard(
-                      _getTextForProxiesListHeaderStyle(context, item),
-                      isSelected: item == listHeaderStyle,
-                      onPressed: () {
-                        ref.read(proxiesStyleSettingProvider.notifier).update((
-                          state,
-                        ) {
-                          return state.copyWith(listHeaderStyle: item);
-                        });
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+  Widget _buildListHeaderStyleSetting(BuildContext context) {
+    return _buildChipSection<ProxiesListHeaderStyle>(
+      title: context.appLocalizations.header,
+      values: ProxiesListHeaderStyle.values,
+      select: (ref) => ref.watch(
+        proxiesStyleSettingProvider.select((state) => state.listHeaderStyle),
+      ),
+      onSelected: (ref, item) {
+        ref.read(proxiesStyleSettingProvider.notifier).update((state) {
+          return state.copyWith(listHeaderStyle: item);
+        });
+      },
+      labelBuilder: (item) => _getTextForProxiesListHeaderStyle(context, item),
     );
   }
 
-  List<Widget> _buildGroupIconSourceSetting(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return generateSection(
-      title: appLocalizations.iconSource,
-      items: [
-        SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          child: Consumer(
-            builder: (_, ref, _) {
-              final iconSource = ref.watch(
-                proxiesStyleSettingProvider.select((state) => state.iconSource),
-              );
-              return Wrap(
-                spacing: 16,
-                children: [
-                  for (final item in ProxiesIconSource.values)
-                    SettingTextCard(
-                      _getTextWithProxiesIconSource(context, item),
-                      isSelected: iconSource == item,
-                      onPressed: () {
-                        ref.read(proxiesStyleSettingProvider.notifier).update((
-                          state,
-                        ) {
-                          return state.copyWith(iconSource: item);
-                        });
-                      },
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+  Widget _buildGroupIconSourceSetting(BuildContext context) {
+    return _buildChipSection<ProxiesIconSource>(
+      title: context.appLocalizations.iconSource,
+      values: ProxiesIconSource.values,
+      select: (ref) => ref.watch(
+        proxiesStyleSettingProvider.select((state) => state.iconSource),
+      ),
+      onSelected: (ref, item) {
+        ref.read(proxiesStyleSettingProvider.notifier).update((state) {
+          return state.copyWith(iconSource: item);
+        });
+      },
+      labelBuilder: (item) => _getTextWithProxiesIconSource(context, item),
     );
   }
 
@@ -359,10 +269,10 @@ class ProxiesSetting extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ..._buildStyleSetting(context),
-          ..._buildSortSetting(context),
-          ..._buildLayoutSetting(context),
-          ..._buildSizeSetting(context),
+          _buildStyleSetting(context),
+          _buildSortSetting(context),
+          _buildLayoutSetting(context),
+          _buildSizeSetting(context),
           Consumer(
             builder: (_, ref, child) {
               final isList = ref.watch(
@@ -371,20 +281,21 @@ class ProxiesSetting extends StatelessWidget {
                 ),
               );
               return AnimatedCrossFade(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : midDuration,
-                alignment: Alignment.topLeft,
-                sizeCurve: Curves.easeInOutCubic,
-                firstCurve: Curves.easeInOutCubic,
-                secondCurve: Curves.easeInOutCubic,
+                duration: context.motionDuration(midDuration),
+                alignment: AlignmentDirectional.topStart,
+                sizeCurve: Easing.standard,
+                firstCurve: Easing.standard,
+                secondCurve: Easing.standard,
                 crossFadeState: isList
                     ? CrossFadeState.showSecond
                     : CrossFadeState.showFirst,
                 firstChild: const SizedBox(width: double.infinity),
-                secondChild: ExcludeFocus(
+                secondChild: ExcludeSemantics(
                   excluding: !isList,
-                  child: IgnorePointer(ignoring: !isList, child: child!),
+                  child: ExcludeFocus(
+                    excluding: !isList,
+                    child: IgnorePointer(ignoring: !isList, child: child!),
+                  ),
                 ),
               );
             },
@@ -392,9 +303,9 @@ class ProxiesSetting extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ..._buildListHeaderStyleSetting(context),
-                ..._buildGroupStyleSetting(context),
-                ..._buildGroupIconSourceSetting(context),
+                _buildListHeaderStyleSetting(context),
+                _buildGroupStyleSetting(context),
+                _buildGroupIconSourceSetting(context),
               ],
             ),
           ),

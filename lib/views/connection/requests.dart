@@ -136,21 +136,23 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
         valueListenable: _listController,
         builder: (_, state, _) {
           final autoScrollToEnd = state.autoScrollToEnd;
-          return FadeRotationScaleBox(
-            child: FloatingActionButton(
-              key: ValueKey(autoScrollToEnd),
-              onPressed: () {
-                if (autoScrollToEnd) {
-                  _listController.setAutoScrollToEnd(false);
-                } else {
-                  _listController.resumeAutoScrollToEnd(
-                    ref.read(requestsProvider).list,
-                  );
-                }
-              },
+          return FloatingActionButton(
+            tooltip: autoScrollToEnd
+                ? appLocalizations.stop
+                : appLocalizations.start,
+            onPressed: () {
+              if (autoScrollToEnd) {
+                _listController.setAutoScrollToEnd(false);
+              } else {
+                _listController.resumeAutoScrollToEnd(
+                  ref.read(requestsProvider).list,
+                );
+              }
+            },
+            child: FadeRotationScaleBox(
               child: autoScrollToEnd
-                  ? const Icon(Symbols.pause)
-                  : const Icon(Symbols.play_arrow),
+                  ? const Icon(Symbols.pause, key: ValueKey(true))
+                  : const Icon(Symbols.play_arrow, key: ValueKey(false)),
             ),
           );
         },
@@ -159,54 +161,52 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
         valueListenable: _listController,
         builder: (context, state, _) {
           final requests = state.list.withTrackerFilter(_trackerFilter);
-          final body = requests.isEmpty
-              ? Expanded(
-                  child: NullStatus(
-                    label: appLocalizations.nullTip(
-                      appLocalizations.recentRequests,
-                    ),
-                  ),
-                )
-              : Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: FloatingScrollbar(
+          final body = Expanded(
+            child: NullStatusSwitcher(
+              isEmpty: requests.isEmpty,
+              nullStatus: NullStatus(
+                label: appLocalizations.nullTip(
+                  appLocalizations.recentRequests,
+                ),
+                illustration: NullStatusIllustration.requests,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: FloatingScrollbar(
+                  controller: _scrollController,
+                  hintBuilder: (fraction) {
+                    final index = (fraction * (requests.length - 1)).round();
+                    return requests[index].start.toLocal().showFull;
+                  },
+                  child: ScrollToEndBox(
+                    controller: _scrollController,
+                    dataSource: requests,
+                    enable: state.autoScrollToEnd,
+                    onCancelToEnd: () {
+                      _listController.setAutoScrollToEnd(false);
+                    },
+                    child: TrackerInfoList(
+                      reverse: true,
+                      shrinkWrap: true,
+                      physics: const NextClampingScrollPhysics(),
                       controller: _scrollController,
-                      hintBuilder: (fraction) {
-                        final index = (fraction * (requests.length - 1))
-                            .round();
-                        return requests[index].start.toLocal().showFull;
-                      },
-                      child: ScrollToEndBox(
-                        controller: _scrollController,
-                        dataSource: requests,
-                        enable: state.autoScrollToEnd,
-                        onCancelToEnd: () {
-                          _listController.setAutoScrollToEnd(false);
-                        },
-                        child: TrackerInfoList(
-                          reverse: true,
-                          shrinkWrap: true,
-                          physics: const NextClampingScrollPhysics(),
-                          controller: _scrollController,
-                          padding: EdgeInsets.only(
-                            bottom: 16 + BottomInsetScope.of(context),
-                          ),
-                          trackerInfos: requests,
-                          detailTitle: appLocalizations.details(
-                            appLocalizations.request,
-                          ),
-                          filter: _trackerFilter,
-                          onClickFilter: (type, value) {
-                            _setTrackerFilter(
-                              _trackerFilter.toggle(type, value),
-                            );
-                          },
-                        ),
+                      padding: EdgeInsets.only(
+                        bottom: 16 + BottomInsetScope.of(context),
                       ),
+                      trackerInfos: requests,
+                      detailTitle: appLocalizations.details(
+                        appLocalizations.request,
+                      ),
+                      filter: _trackerFilter,
+                      onClickFilter: (type, value) {
+                        _setTrackerFilter(_trackerFilter.toggle(type, value));
+                      },
                     ),
                   ),
-                );
+                ),
+              ),
+            ),
+          );
           return Column(
             children: [
               TrackerInfoFilterBar(

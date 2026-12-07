@@ -78,7 +78,11 @@ class UaItem extends ConsumerWidget {
     );
     return ListItem(
       title: Text(appLocalizations.userAgent),
-      subtitle: Text(globalUa ?? appLocalizations.defaultText),
+      subtitle: Text(
+        globalUa ?? appLocalizations.defaultText,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       onTap: () => _handleShowUaDialog(ref),
     );
   }
@@ -98,6 +102,7 @@ class KeepAliveIntervalItem extends ConsumerWidget {
       subtitle: Text(appLocalizations.secondsCount(keepAliveInterval)),
       dialogTitle: appLocalizations.keepAliveIntervalDesc,
       suffixText: appLocalizations.seconds,
+      keyboardType: TextInputType.number,
       resetValue: '$defaultKeepAliveInterval',
       value: '$keepAliveInterval',
       maxLength: TextInputLimits.interval,
@@ -135,7 +140,7 @@ class TestUrlItem extends ConsumerWidget {
     );
     return ListItem.input(
       title: Text(appLocalizations.testUrl),
-      subtitle: Text(testUrl),
+      subtitle: Text(testUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
       resetValue: defaultTestUrl,
       dialogTitle: appLocalizations.testUrl,
       value: testUrl,
@@ -653,6 +658,8 @@ class ExternalControllerItem extends ConsumerWidget {
         externalController.isEmpty
             ? appLocalizations.externalControllerDesc
             : externalController,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
       onTap: () {
         dialogs.showCommonDialog<void>(
@@ -773,7 +780,7 @@ class _ExternalControllerDialogState
               minLines: 1,
               inputFormatters: TextInputLimits.digitsOnly(TextInputLimits.port),
               controller: _portController,
-              onFieldSubmitted: (_) => _handleSubmit(),
+              textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: appLocalizations.listeningPort,
               ),
@@ -811,7 +818,7 @@ class _ExternalControllerDialogState
                   children: [
                     IconButton(
                       tooltip: appLocalizations.random,
-                      onPressed: _handleRandomSecret,
+                      onPressed: _enabled ? _handleRandomSecret : null,
                       icon: const Icon(Symbols.casino),
                     ),
                     IconButton(
@@ -909,15 +916,18 @@ class _ForegroundTickerIntervalDialogState
 
   void _submit() {
     if (_formKey.currentState?.validate() == false) return;
+    final currentIdle = ref
+        .read(appSettingProvider)
+        .foregroundTickerIdleInterval;
     ref
         .read(appSettingProvider.notifier)
         .update(
           (state) => state.copyWith(
             foregroundTickerInterval: int.parse(_intervalController.text),
             foregroundTickerIdleWhenUnfocused: _idleWhenUnfocused,
-            foregroundTickerIdleInterval: int.parse(
-              _idleIntervalController.text,
-            ),
+            foregroundTickerIdleInterval: _idleWhenUnfocused
+                ? int.parse(_idleIntervalController.text)
+                : (int.tryParse(_idleIntervalController.text) ?? currentIdle),
           ),
         );
     Navigator.of(context).pop();
@@ -937,50 +947,67 @@ class _ForegroundTickerIntervalDialogState
       title: l.uiUpdateInterval,
       actions: [
         TextButton(onPressed: _reset, child: Text(l.reset)),
+        TextButton(onPressed: Navigator.of(context).pop, child: Text(l.cancel)),
         TextButton(onPressed: _submit, child: Text(l.submit)),
       ],
       child: Form(
         key: _formKey,
         autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            TextFormField(
-              controller: _intervalController,
-              keyboardType: TextInputType.number,
-              onFieldSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: l.uiUpdateInterval,
-                suffixText: l.seconds,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _intervalController,
+                keyboardType: TextInputType.number,
+                inputFormatters: TextInputLimits.digitsOnly(
+                  TextInputLimits.interval,
+                ),
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  labelText: l.uiUpdateInterval,
+                  suffixText: l.seconds,
+                ),
+                validator: _validateSeconds,
               ),
-              validator: _validateSeconds,
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l.uiUpdateIdleWhenUnfocused),
-              subtitle: Text(l.uiUpdateIdleWhenUnfocusedDesc),
-              value: _idleWhenUnfocused,
-              onChanged: (value) => setState(() => _idleWhenUnfocused = value),
-            ),
-            AnimatedSize(
-              duration: midDuration,
-              curve: Curves.easeOutQuad,
-              alignment: Alignment.topCenter,
-              child: _idleWhenUnfocused
-                  ? TextFormField(
-                      controller: _idleIntervalController,
-                      keyboardType: TextInputType.number,
-                      onFieldSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: l.uiUpdateIdleInterval,
-                        suffixText: l.seconds,
-                      ),
-                      validator: _validateSeconds,
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ],
+              const SizedBox(height: 16),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l.uiUpdateIdleWhenUnfocused),
+                subtitle: Text(l.uiUpdateIdleWhenUnfocusedDesc),
+                value: _idleWhenUnfocused,
+                onChanged: (value) =>
+                    setState(() => _idleWhenUnfocused = value),
+              ),
+              AnimatedSize(
+                duration: context.motionDuration(midDuration),
+                curve: Easing.standard,
+                alignment: Alignment.topCenter,
+                child: _idleWhenUnfocused
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: TextFormField(
+                          controller: _idleIntervalController,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: TextInputLimits.digitsOnly(
+                            TextInputLimits.interval,
+                          ),
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            labelText: l.uiUpdateIdleInterval,
+                            suffixText: l.seconds,
+                          ),
+                          validator: _validateSeconds,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
         ),
       ),
     );

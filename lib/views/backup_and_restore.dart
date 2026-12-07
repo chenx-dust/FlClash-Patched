@@ -11,7 +11,6 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/chip.dart';
 import 'package:fl_clash/widgets/dialog.dart';
 import 'package:fl_clash/widgets/fade_box.dart';
 import 'package:fl_clash/widgets/input.dart';
@@ -349,9 +348,16 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
                   subtitle: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
+                      spacing: 8,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Text(appLocalizations.connectivity),
+                        Flexible(
+                          child: Text(
+                            appLocalizations.connectivity,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                         _DavConnectionIndicator(connection: _davConnection),
                       ],
                     ),
@@ -507,28 +513,33 @@ class _DavConnectionIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
     return ValueListenableBuilder(
       valueListenable: connection,
       builder: (context, isConnected, _) {
         return Center(
           child: FadeThroughBox(
             child: isConnected == null
-                ? const SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CommonCircleLoading(),
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: !isConnected
-                          ? context.colorScheme.error
-                          : Colors.green.harmonizeWith(
-                              context.colorScheme.primary,
-                            ),
+                : Semantics(
+                    label: isConnected
+                        ? appLocalizations.connected
+                        : appLocalizations.disconnected,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: !isConnected
+                            ? context.colorScheme.error
+                            : Colors.green.harmonizeWith(
+                                context.colorScheme.primary,
+                              ),
+                      ),
+                      width: 12,
+                      height: 12,
                     ),
-                    width: 12,
-                    height: 12,
                   ),
           ),
         );
@@ -550,10 +561,7 @@ class _RestoreStrategyItem extends ConsumerWidget {
     return ListItem(
       onTap: onPressed,
       title: Text(context.appLocalizations.restoreStrategy),
-      trailing: FilledButton(
-        onPressed: onPressed,
-        child: Text(restoreStrategy.label),
-      ),
+      subtitle: Text(restoreStrategy.label),
     );
   }
 }
@@ -728,11 +736,8 @@ class _BackupFileNameDialogState extends State<BackupFileNameDialog> {
                   Row(
                     spacing: 12,
                     children: [
-                      TonalChip(
-                        label: '{${entry.key}}',
-                        color: context.colorScheme.secondaryContainer,
-                        foregroundColor:
-                            context.colorScheme.onSecondaryContainer,
+                      ActionChip(
+                        label: Text('{${entry.key}}'),
                         onPressed: () => _insert(entry.key),
                       ),
                       Expanded(
@@ -822,12 +827,17 @@ class _DAVDirectoryActionsState extends State<_DAVDirectoryActions> {
         Expanded(
           child: Wrap(
             alignment: WrapAlignment.end,
+            spacing: 8,
             children: [
               TextButton(
                 onPressed: _browsing
                     ? null
                     : () => Navigator.of(context).pop(defaultDavDirectory),
                 child: Text(appLocalizations.reset),
+              ),
+              TextButton(
+                onPressed: _browsing ? null : () => Navigator.of(context).pop(),
+                child: Text(appLocalizations.cancel),
               ),
               TextButton(
                 onPressed: _browsing ? null : widget.submit,
@@ -940,9 +950,23 @@ class _DAVDirectoryBrowserDialogState extends State<DAVDirectoryBrowserDialog> {
               onTap: _parent,
             ),
           if (_loading)
-            const Center(child: CircularProgressIndicator())
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: CommonCircleLoading(),
+              ),
+            )
           else if (_error != null) ...[
-            Text(userFacingErrorMessage(_error!, appLocalizations)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                userFacingErrorMessage(_error!, appLocalizations),
+                style: context.textTheme.bodyMedium?.copyWith(
+                  color: context.colorScheme.error,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             TextButton(
               onPressed: () => _load(_directory),
               child: Text(appLocalizations.retry),
@@ -1050,6 +1074,7 @@ class _RemoteBackupsDialogState extends State<RemoteBackupsDialog> {
               Expanded(
                 child: Wrap(
                   alignment: WrapAlignment.end,
+                  spacing: 8,
                   children: [
                     TextButton(
                       onPressed: _deleting
@@ -1070,7 +1095,17 @@ class _RemoteBackupsDialogState extends State<RemoteBackupsDialog> {
           ),
         ],
         child: _files.isEmpty
-            ? Text(appLocalizations.noRemoteBackups)
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    appLocalizations.noRemoteBackups,
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      color: context.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              )
             : RadioGroup<String>(
                 groupValue: _selected,
                 onChanged: (value) {
@@ -1086,7 +1121,8 @@ class _RemoteBackupsDialogState extends State<RemoteBackupsDialog> {
                         padding: EdgeInsets.zero,
                         title: Text(
                           file.name,
-                          style: context.textTheme.bodyMedium,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: file.modified == null
                             ? null
@@ -1169,74 +1205,90 @@ class _WebDAVFormDialogState extends ConsumerState<WebDAVFormDialog> {
       title: appLocalizations.webDAVConfiguration,
       actions: [
         if (widget.dav != null)
-          TextButton(onPressed: _delete, child: Text(appLocalizations.delete)),
+          TextButton(
+            onPressed: _delete,
+            style: TextButton.styleFrom(
+              foregroundColor: context.colorScheme.error,
+            ),
+            child: Text(appLocalizations.delete),
+          ),
+        TextButton(
+          onPressed: Navigator.of(context).pop,
+          child: Text(appLocalizations.cancel),
+        ),
         TextButton(onPressed: _submit, child: Text(appLocalizations.save)),
       ],
       child: Form(
         key: _formKey,
-        child: Wrap(
-          runSpacing: 16,
-          children: [
-            TextFormField(
-              controller: _uriController,
-              inputFormatters: TextInputLimits.limit(TextInputLimits.uri),
-              keyboardType: TextInputType.url,
-              maxLines: 5,
-              minLines: 1,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Symbols.link),
-                labelText: appLocalizations.address,
-                helperText: appLocalizations.addressHelp,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(
+            runSpacing: 16,
+            children: [
+              TextFormField(
+                controller: _uriController,
+                inputFormatters: TextInputLimits.limit(TextInputLimits.uri),
+                keyboardType: TextInputType.url,
+                maxLines: 5,
+                minLines: 1,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Symbols.link),
+                  labelText: appLocalizations.address,
+                  helperText: appLocalizations.addressHelp,
+                ),
+                validator: (String? value) {
+                  if (value == null || value.isEmpty || !value.isUrl) {
+                    return appLocalizations.addressTip;
+                  }
+                  return null;
+                },
               ),
-              validator: (String? value) {
-                if (value == null || value.isEmpty || !value.isUrl) {
-                  return appLocalizations.addressTip;
-                }
-                return null;
-              },
-            ),
-            TextFormField(
-              controller: _userController,
-              inputFormatters: TextInputLimits.limit(TextInputLimits.userName),
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Symbols.account_circle),
-                labelText: appLocalizations.account,
+              TextFormField(
+                controller: _userController,
+                inputFormatters: TextInputLimits.limit(
+                  TextInputLimits.userName,
+                ),
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Symbols.account_circle),
+                  labelText: appLocalizations.account,
+                ),
               ),
-            ),
-            ValueListenableBuilder(
-              valueListenable: _obscureController,
-              builder: (_, obscure, _) {
-                return TextFormField(
-                  controller: _passwordController,
-                  inputFormatters: TextInputLimits.limit(
-                    TextInputLimits.password,
-                  ),
-                  obscureText: obscure,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) {
-                    _submit();
-                  },
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Symbols.password),
-                    suffixIcon: IconButton(
-                      tooltip: obscure
-                          ? context.appLocalizations.showPassword
-                          : context.appLocalizations.hidePassword,
-                      icon: Icon(
-                        obscure ? Symbols.visibility : Symbols.visibility_off,
-                      ),
-                      onPressed: () {
-                        _obscureController.value = !obscure;
-                      },
+              ValueListenableBuilder(
+                valueListenable: _obscureController,
+                builder: (_, obscure, _) {
+                  return TextFormField(
+                    controller: _passwordController,
+                    inputFormatters: TextInputLimits.limit(
+                      TextInputLimits.password,
                     ),
-                    labelText: appLocalizations.password,
-                  ),
-                );
-              },
-            ),
-          ],
+                    obscureText: obscure,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) {
+                      _submit();
+                    },
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Symbols.password),
+                      suffixIcon: IconButton(
+                        tooltip: obscure
+                            ? context.appLocalizations.showPassword
+                            : context.appLocalizations.hidePassword,
+                        icon: Icon(
+                          obscure ? Symbols.visibility : Symbols.visibility_off,
+                        ),
+                        onPressed: () {
+                          _obscureController.value = !obscure;
+                        },
+                      ),
+                      labelText: appLocalizations.password,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

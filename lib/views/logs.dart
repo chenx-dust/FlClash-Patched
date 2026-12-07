@@ -184,21 +184,23 @@ class _LogsViewState extends ConsumerState<LogsView> {
         valueListenable: _listController,
         builder: (_, state, _) {
           final autoScrollToEnd = state.autoScrollToEnd;
-          return FadeRotationScaleBox(
-            child: FloatingActionButton(
-              key: ValueKey(autoScrollToEnd),
-              onPressed: () {
-                if (autoScrollToEnd) {
-                  _listController.setAutoScrollToEnd(false);
-                } else {
-                  _listController.resumeAutoScrollToEnd(
-                    ref.read(logsProvider).list,
-                  );
-                }
-              },
+          return FloatingActionButton(
+            tooltip: autoScrollToEnd
+                ? appLocalizations.stop
+                : appLocalizations.start,
+            onPressed: () {
+              if (autoScrollToEnd) {
+                _listController.setAutoScrollToEnd(false);
+              } else {
+                _listController.resumeAutoScrollToEnd(
+                  ref.read(logsProvider).list,
+                );
+              }
+            },
+            child: FadeRotationScaleBox(
               child: autoScrollToEnd
-                  ? const Icon(Symbols.pause)
-                  : const Icon(Symbols.play_arrow),
+                  ? const Icon(Symbols.pause, key: ValueKey(true))
+                  : const Icon(Symbols.play_arrow, key: ValueKey(false)),
             ),
           );
         },

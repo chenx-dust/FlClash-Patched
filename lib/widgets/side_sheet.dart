@@ -79,17 +79,24 @@ class _SideSheetState extends State<SideSheet> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final Color color = widget.backgroundColor ?? colorScheme.surface;
-    final Color surfaceTintColor = colorScheme.surfaceTint;
+    final Color color =
+        widget.backgroundColor ?? colorScheme.surfaceContainerLow;
+    const Color surfaceTintColor = Colors.transparent;
     final Color shadowColor = widget.shadowColor ?? Colors.transparent;
     final double elevation = widget.elevation ?? 0;
-    final ShapeBorder shape = widget.shape ?? AppShape.none;
+    final ShapeBorder shape =
+        widget.shape ??
+        const RoundedSuperellipseBorder(
+          borderRadius: BorderRadiusDirectional.horizontal(
+            start: Radius.circular(AppCorner.md),
+          ),
+        );
 
     final BoxConstraints constraints =
         widget.constraints ??
         const BoxConstraints(maxWidth: 320, minWidth: 320);
 
-    final Clip clipBehavior = widget.clipBehavior ?? Clip.none;
+    final Clip clipBehavior = widget.clipBehavior ?? Clip.antiAlias;
 
     final Widget sideSheet = Material(
       key: _childKey,
@@ -521,7 +528,7 @@ class ModalSideSheetRoute<T> extends PopupRoute<T> {
           final colorScheme = Theme.of(context).colorScheme;
           return _ModalSideSheet<T>(
             route: this,
-            backgroundColor: backgroundColor ?? colorScheme.surface,
+            backgroundColor: backgroundColor ?? colorScheme.surfaceContainerLow,
             elevation: elevation ?? 0,
             shape: shape,
             clipBehavior: clipBehavior,
@@ -619,7 +626,9 @@ Future<T?> showModalSideSheet<T>({
       constraints: constraints,
       isDismissible: isDismissible,
       modalBarrierColor:
-          barrierColor ?? Theme.of(context).bottomSheetTheme.modalBarrierColor,
+          barrierColor ??
+          Theme.of(context).bottomSheetTheme.modalBarrierColor ??
+          Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32),
       settings: routeSettings,
       transitionAnimationController: transitionAnimationController,
       anchorPoint: anchorPoint,

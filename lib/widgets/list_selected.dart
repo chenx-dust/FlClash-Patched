@@ -24,7 +24,7 @@ class CommonSelectedListItem extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 16),
         color: Colors.transparent,
         child: CommonCard(
-          radius: AppCorner.xl,
+          radius: AppCorner.md,
           type: CommonCardType.filled,
           isSelected: isSelected,
           onPressed: () {
@@ -35,7 +35,7 @@ class CommonSelectedListItem extends StatelessWidget {
             onPressed();
           },
           child: ListTile(
-            minTileHeight: 32 + globalState.measure.bodyMediumHeight,
+            minTileHeight: 56,
             minVerticalPadding: 12,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
             trailing: SizedBox(
@@ -88,56 +88,43 @@ class DecorationListItem extends StatelessWidget {
     final proxyDecorator =
         ProxyDecoratorProvider.of(context)?.isProxyDecorator ?? false;
     final position = ItemPositionProvider.of(context)?.position;
-    final isStart = [
-      ItemPosition.start,
-      ItemPosition.startAndEnd,
-    ].contains(position);
-    final isEnd = [
-      ItemPosition.end,
-      ItemPosition.startAndEnd,
-    ].contains(position);
+    final isStandalone = position == null;
+    final isStart =
+        isStandalone ||
+        position == ItemPosition.start ||
+        position == ItemPosition.startAndEnd;
+    final isEnd =
+        isStandalone ||
+        position == ItemPosition.end ||
+        position == ItemPosition.startAndEnd;
+    final selected = isSelected == true;
     final borderRadius = AppRadius.vertical(
-      top: isStart ? (isEnd ? AppCorner.xxl : AppCorner.xl) : AppCorner.none,
-      bottom: isEnd ? (isStart ? AppCorner.xxl : AppCorner.xl) : AppCorner.none,
+      top: proxyDecorator || selected || isStart ? AppCorner.md : AppCorner.xs,
+      bottom: proxyDecorator || selected || isEnd ? AppCorner.md : AppCorner.xs,
     );
-    return CommonCard(
-      shape: proxyDecorator == true
-          ? LinearBorder.none
-          : RoundedRectangleBorder(borderRadius: borderRadius),
+    final card = CommonCard(
+      shape: AppShape.of(borderRadius),
       isError: invalid,
       isSelected: isSelected,
       padding: EdgeInsets.zero,
       type: CommonCardType.filled,
       onPressed: proxyDecorator ? null : onPressed,
-      child: LayoutBuilder(
-        builder: (_, constraints) {
-          final isInfinite = constraints.maxHeight >= double.infinity;
-          final tile = ListTile(
-            leading: leading,
-            contentPadding:
-                contentPadding ?? const EdgeInsets.only(right: 16, left: 16),
-            title: title,
-            subtitle: subtitle,
-            minVerticalPadding: minVerticalPadding ?? 6,
-            minTileHeight: 54,
-            horizontalTitleGap: horizontalTitleGap,
-            trailing: trailing,
-          );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                fit: isInfinite ? FlexFit.loose : FlexFit.tight,
-                child: tile,
-              ),
-              if (!invalid && proxyDecorator != true && !isEnd)
-                const Divider(height: 0, indent: 14, endIndent: 14),
-            ],
-          );
-        },
+      child: ListTile(
+        leading: leading,
+        contentPadding:
+            contentPadding ?? const EdgeInsets.only(right: 16, left: 16),
+        title: title,
+        subtitle: subtitle,
+        minVerticalPadding: minVerticalPadding ?? 6,
+        minTileHeight: 56,
+        horizontalTitleGap: horizontalTitleGap,
+        trailing: trailing,
       ),
     );
+    if (proxyDecorator || isEnd) {
+      return card;
+    }
+    return Padding(padding: const EdgeInsets.only(bottom: 2), child: card);
   }
 }
 

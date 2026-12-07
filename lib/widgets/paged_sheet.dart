@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:navigator_resizable/navigator_resizable.dart';
 
 Color _sheetColorOf(BuildContext context) {
-  return SheetProvider.of(context)?.type == SheetType.bottomSheet
+  final type = SheetProvider.of(context)?.type;
+  return type == SheetType.bottomSheet || type == SheetType.sideSheet
       ? ColorScheme.of(context).surfaceContainerLow
       : ColorScheme.of(context).surface;
 }

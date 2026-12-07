@@ -1099,8 +1099,8 @@ class FindPanel extends StatelessWidget implements PreferredSizeWidget {
     } else {
       result = '${controller.currentMatchIndex + 1}/${controller.matchCount}';
     }
-    final bar = CommonMinIconButtonTheme(
-      child: Row(
+    final bar = _wrapIconButtonTheme(
+      Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (!isMobileView) ...[
@@ -1231,14 +1231,31 @@ class FindPanel extends StatelessWidget implements PreferredSizeWidget {
     required Widget field,
     required List<Widget> actions,
   }) {
-    return CommonMinIconButtonTheme(
-      child: Row(
+    return _wrapIconButtonTheme(
+      Row(
         spacing: 8,
         children: [
           Flexible(child: field),
           ...actions,
         ],
       ),
+    );
+  }
+
+  Widget _wrapIconButtonTheme(Widget child) {
+    if (isMobileView) {
+      return CommonMinIconButtonTheme(child: child);
+    }
+    return IconButtonTheme(
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          visualDensity: VisualDensity.compact,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          iconSize: 20.ap,
+        ),
+      ),
+      child: child,
     );
   }
 

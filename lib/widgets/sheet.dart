@@ -308,22 +308,17 @@ class _AdaptiveSheetScaffoldState extends State<AdaptiveSheetScaffold> {
       filled: isBottomSheet,
     );
     final popAsSuffix = useCloseIcon && actions.isEmpty;
-    final backgroundColor = isBottomSheet
-        ? context.colorScheme.surfaceContainerLow
-        : context.colorScheme.surface;
+    final backgroundColor = context.colorScheme.surfaceContainerLow;
     final appBar = AppBar(
       backgroundColor: backgroundColor,
       surfaceTintColor: Colors.transparent,
-
       forceMaterialTransparency: isBottomSheet,
       automaticallyImplyLeading: false,
       leading: popAsSuffix ? null : Center(child: popButton),
       centerTitle: centerTitle,
       toolbarHeight: isBottomSheet ? 48 : null,
       title: Text(widget.title),
-      titleTextStyle: isBottomSheet
-          ? context.textTheme.titleLarge?.adjustSize(-4)
-          : null,
+      titleTextStyle: isBottomSheet ? context.textTheme.titleMedium : null,
       actions: genActions(popAsSuffix ? [popButton] : actions),
     );
     if (!isBottomSheet) {
@@ -332,29 +327,32 @@ class _AdaptiveSheetScaffoldState extends State<AdaptiveSheetScaffold> {
     final sheetAppBar = _SheetToolBar(appBar: appBar);
     return ClipRSuperellipse(
       borderRadius: AppRadius.top(AppCorner.xxl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!widget.sheetTransparentToolBar) ...[
-            sheetAppBar,
-            Flexible(
-              child: ScrollConfiguration(
-                behavior: const ShowBarScrollBehavior(),
-                child: widget.body,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!widget.sheetTransparentToolBar) ...[
+              sheetAppBar,
+              Flexible(
+                child: ScrollConfiguration(
+                  behavior: const ShowBarScrollBehavior(),
+                  child: widget.body,
+                ),
               ),
-            ),
-          ] else
-            Flexible(
-              child: _TransparentToolBarBody(
-                backgroundColor: backgroundColor,
-                toolBar: sheetAppBar,
-                body: widget.body,
+            ] else
+              Flexible(
+                child: _TransparentToolBarBody(
+                  backgroundColor: backgroundColor,
+                  toolBar: sheetAppBar,
+                  body: widget.body,
+                ),
               ),
-            ),
-          SizedBox(height: MediaQuery.viewInsetsOf(context).bottom),
-          if (!widget.bodyIncludesBottomSafeArea)
-            SizedBox(height: MediaQuery.viewPaddingOf(context).bottom),
-        ],
+            SizedBox(height: MediaQuery.viewInsetsOf(context).bottom),
+            if (!widget.bodyIncludesBottomSafeArea)
+              SizedBox(height: MediaQuery.viewPaddingOf(context).bottom),
+          ],
+        ),
       ),
     );
   }
@@ -394,7 +392,7 @@ class _SheetIconButton extends StatelessWidget {
 class _SheetToolBar extends StatelessWidget {
   const _SheetToolBar({required this.appBar});
 
-  static const _handleSize = Size(28, 4);
+  static const _handleSize = Size(32, 4);
 
   final Widget appBar;
 
@@ -404,14 +402,16 @@ class _SheetToolBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.only(top: 12),
           child: Container(
             alignment: Alignment.center,
             height: _handleSize.height,
             width: _handleSize.width,
             decoration: ShapeDecoration(
-              color: context.colorScheme.onSurfaceVariant,
-              shape: AppShape.all(_handleSize.height / 2),
+              color: context.colorScheme.onSurfaceVariant.withValues(
+                alpha: 0.4,
+              ),
+              shape: AppShape.full,
             ),
           ),
         ),
@@ -419,7 +419,7 @@ class _SheetToolBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: appBar,
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
       ],
     );
   }

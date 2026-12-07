@@ -2,6 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/clash_config.dart';
+import 'package:fl_clash/models/state.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -77,10 +78,16 @@ class _AddedRulesViewState extends ConsumerState<AddedRulesView> {
         return false;
       },
 
-      child: BaseScaffold(
+      child: CommonScaffold(
         title: appLocalizations.addedRules,
+        editState: AppBarEditState(
+          editCount: selectedRules.length,
+          onExit: () {
+            ref.read(itemsProvider(_key).notifier).value = {};
+          },
+        ),
         actions: [
-          if (selectedRules.isNotEmpty) ...[
+          if (selectedRules.isNotEmpty)
             CommonMinIconButtonTheme(
               child: IconButton.filledTonal(
                 tooltip: context.appLocalizations.delete,
@@ -88,8 +95,6 @@ class _AddedRulesViewState extends ConsumerState<AddedRulesView> {
                 icon: const Icon(Symbols.delete),
               ),
             ),
-            const SizedBox(width: 2),
-          ],
           CommonMinFilledButtonTheme(
             child: selectedRules.isNotEmpty
                 ? FilledButton(
@@ -103,7 +108,6 @@ class _AddedRulesViewState extends ConsumerState<AddedRulesView> {
                     child: Text(appLocalizations.add),
                   ),
           ),
-          const SizedBox(width: 8),
         ],
         body: NullStatusSwitcher(
           isEmpty: rules.isEmpty,
@@ -112,7 +116,12 @@ class _AddedRulesViewState extends ConsumerState<AddedRulesView> {
             illustration: NullStatusIllustration.rules,
           ),
           child: ReorderableList(
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
             itemBuilder: (context, index) {
               final rule = rules[index];
               final position = ItemPosition.get(index, rules.length);
@@ -134,6 +143,29 @@ class _AddedRulesViewState extends ConsumerState<AddedRulesView> {
                     },
                   ),
                 ),
+              );
+            },
+            proxyDecorator: (child, index, animation) {
+              final rule = rules[index];
+              final position = ItemPosition.get(index, rules.length);
+              return commonProxyDecorator(
+                ItemPositionProvider(
+                  position: position,
+                  child: RuleItem(
+                    hasMatch: true,
+                    isEditing: selectedRules.isNotEmpty,
+                    rule: rule,
+                    isSelected: selectedRules.contains(rule.id),
+                    onSelected: () {
+                      _handleSelected(rule.id);
+                    },
+                    onEdit: (Rule rule) {
+                      _handleAddOrUpdate(rule);
+                    },
+                  ),
+                ),
+                index,
+                animation,
               );
             },
             itemExtent: ruleItemHeight,

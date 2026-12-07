@@ -325,7 +325,12 @@ void main() {
         );
         await tester.tap(find.widgetWithText(TextButton, 'Browse'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(DAVDirectoryBrowserDialog),
+            matching: find.widgetWithText(TextButton, 'Cancel'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(
           tester

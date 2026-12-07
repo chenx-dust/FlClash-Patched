@@ -164,6 +164,7 @@ class _AboutHeroState extends ConsumerState<_AboutHero> {
         children: [
           _DeveloperModeDetector(
             onEnterDeveloperMode: widget.onEnterDeveloperMode,
+            borderRadius: AppRadius.all(AppCorner.fit(_logoSize)),
             child: DecoratedBox(
               decoration: ShapeDecoration(
                 color: colorScheme.surfaceContainerHigh,
@@ -183,14 +184,17 @@ class _AboutHeroState extends ConsumerState<_AboutHero> {
           Text.rich(
             TextSpan(
               style: textTheme.headlineSmall,
-              children: const [
-                TextSpan(
+              children: [
+                const TextSpan(
                   text: appName,
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 TextSpan(
                   text: ' Patched',
-                  style: TextStyle(fontWeight: FontWeight.w100),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -204,8 +208,8 @@ class _AboutHeroState extends ConsumerState<_AboutHero> {
             children: [
               _Pill(
                 label: 'v${globalState.packageInfo.version}',
-                color: colorScheme.primary,
-                foregroundColor: colorScheme.onPrimary,
+                color: colorScheme.primaryContainer,
+                foregroundColor: colorScheme.onPrimaryContainer,
               ),
               if (_coreVersion case final coreVersion?)
                 _Pill(
@@ -278,7 +282,7 @@ class _LinkBadge extends StatelessWidget {
     return DecoratedBox(
       decoration: ShapeDecoration(
         color: colorScheme.secondaryContainer,
-        shape: AppShape.md,
+        shape: AppShape.sm,
       ),
       child: SizedBox.square(
         dimension: 40,
@@ -293,10 +297,12 @@ class _LinkBadge extends StatelessWidget {
 class _DeveloperModeDetector extends StatefulWidget {
   final Widget child;
   final VoidCallback onEnterDeveloperMode;
+  final BorderRadius borderRadius;
 
   const _DeveloperModeDetector({
     required this.child,
     required this.onEnterDeveloperMode,
+    required this.borderRadius,
   });
 
   @override
@@ -332,6 +338,13 @@ class _DeveloperModeDetectorState extends State<_DeveloperModeDetector> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(onTap: _handleTap, child: widget.child);
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: widget.borderRadius,
+        onTap: _handleTap,
+        child: widget.child,
+      ),
+    );
   }
 }

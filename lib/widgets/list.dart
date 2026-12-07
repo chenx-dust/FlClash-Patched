@@ -3,7 +3,6 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/inherited.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -551,7 +550,7 @@ class ListHeader extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: context.textTheme.labelLarge?.copyWith(
-                    color: context.colorScheme.onSurfaceVariant.opacity80,
+                    color: context.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -559,7 +558,7 @@ class ListHeader extends StatelessWidget {
                   Text(
                     subTitle!,
                     style: context.textTheme.bodySmall?.copyWith(
-                      color: context.colorScheme.outline,
+                      color: context.colorScheme.onSurfaceVariant,
                     ),
                   ),
               ],
@@ -597,36 +596,6 @@ List<Widget> generateSection({
       ),
     ...genItems,
   ];
-}
-
-Widget generateSectionV2({
-  String? title,
-  required Iterable<Widget> items,
-  List<Widget>? actions,
-  bool separated = true,
-}) {
-  final genItems = items
-      .map<Widget>((item) {
-        return ClipRSuperellipse(
-          borderRadius: AppRadius.xs,
-          child: CommonCard(
-            type: CommonCardType.filled,
-            radius: AppCorner.none,
-            child: item,
-          ),
-        );
-      })
-      .separated(const Divider(height: 2, color: Colors.transparent));
-  return Column(
-    children: [
-      if (items.isNotEmpty && title != null)
-        ListHeader(title: title, actions: actions),
-      ClipRSuperellipse(
-        borderRadius: AppRadius.md,
-        child: Column(children: [...genItems]),
-      ),
-    ],
-  );
 }
 
 Widget generateSectionV3({

@@ -3,6 +3,7 @@ export 'active_polling.dart';
 export 'animated_visibility.dart';
 export 'builder.dart';
 export 'button.dart';
+export 'button_group.dart';
 export 'card.dart';
 export 'caret_popup.dart';
 export 'chip.dart';

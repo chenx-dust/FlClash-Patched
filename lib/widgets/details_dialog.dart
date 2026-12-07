@@ -41,10 +41,12 @@ class DetailsDialog extends StatelessWidget {
             child: TooltipText(
               text: Text(
                 item.value,
-                maxLines: 1,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.end,
-                style: context.textTheme.bodyMedium?.toLight,
+                style: context.textTheme.bodyMedium?.copyWith(
+                  color: context.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
@@ -53,7 +55,7 @@ class DetailsDialog extends StatelessWidget {
       trailing: item.copyable
           ? IconButton(
               tooltip: context.appLocalizations.copy,
-              icon: const Icon(Symbols.content_copy, size: 14),
+              icon: const Icon(Symbols.content_copy, size: 18),
               onPressed: () => copyText(context, item.value),
             )
           : null,
@@ -81,7 +83,12 @@ class DetailsDialog extends StatelessWidget {
     for (final item in items) {
       final valueWidth = globalState.measure
           .computeTextSize(
-            Text(item.value, style: context.textTheme.bodyMedium?.toLight),
+            Text(
+              item.value,
+              style: context.textTheme.bodyMedium?.copyWith(
+                color: context.colorScheme.onSurfaceVariant,
+              ),
+            ),
           )
           .width;
       final trailingWidth = item.copyable ? 64.0 : 0.0;

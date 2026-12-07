@@ -420,6 +420,7 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
     }
     final label = _stateLabel(context, status);
     return DecorationListItem(
+      invalid: true,
       leading: Icon(Symbols.error_outline, color: context.colorScheme.error),
       title: Text(label),
       subtitle: status.error == label ? null : Text(status.error),
@@ -443,11 +444,14 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
           isFirst: true,
           items: [
             DecorationListItem(
+              invalid: true,
               leading: Icon(
                 Symbols.error_outline,
                 color: context.colorScheme.error,
               ),
-              title: Text(error.toString()),
+              title: Text(
+                userFacingErrorMessage(error, context.appLocalizations),
+              ),
             ),
           ],
         ),
@@ -550,10 +554,10 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
       key: PageStorageKey('$key\u0000$_expansionGeneration'),
       initiallyExpanded: _expanded.contains(key),
       shape: const Border(),
-      expansionAnimationStyle: const AnimationStyle(
-        duration: animateDuration,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
+      expansionAnimationStyle: AnimationStyle(
+        duration: context.motionDuration(midDuration),
+        curve: Easing.standardDecelerate,
+        reverseCurve: Easing.standardAccelerate,
       ),
       onExpansionChanged: (expanded) {
         setState(() {
@@ -592,14 +596,20 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
   }
 
   Widget _buildBody(BuildContext context, List<_NetworkingProxy> proxies) {
-    if (proxies.isEmpty) {
-      return NullStatus(label: context.appLocalizations.networkingNoOutbounds);
-    }
-    return RefreshIndicator(
-      onRefresh: _refreshStatuses,
-      child: generateListView([
-        for (final proxy in proxies) _buildProxy(context, proxy),
-      ]),
+    return NullStatusSwitcher(
+      isEmpty: proxies.isEmpty,
+      nullStatus: NullStatus(
+        label: context.appLocalizations.networkingNoOutbounds,
+        illustration: NullStatusIllustration.connections,
+      ),
+      child: RefreshIndicator(
+        onRefresh: _refreshStatuses,
+        child: ListView.builder(
+          padding: EdgeInsets.only(bottom: 16 + BottomInsetScope.of(context)),
+          itemCount: proxies.length,
+          itemBuilder: (_, index) => _buildProxy(context, proxies[index]),
+        ),
+      ),
     );
   }
 

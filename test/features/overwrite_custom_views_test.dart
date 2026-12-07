@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/overwrite/overwrite.dart';
 import 'package:fl_clash/models/models.dart';
@@ -124,12 +125,20 @@ void main() {
     final rows = find.byType(DecorationListItem);
     expect(rows, findsNWidgets(3));
     expect(
-      find.descendant(of: rows.first, matching: find.byType(Divider)),
-      findsOneWidget,
+      tester
+          .widget<CommonCard>(
+            find.descendant(of: rows.first, matching: find.byType(CommonCard)),
+          )
+          .shape,
+      AppShape.of(AppRadius.vertical(top: AppCorner.md, bottom: AppCorner.xs)),
     );
     expect(
-      find.descendant(of: rows.last, matching: find.byType(Divider)),
-      findsNothing,
+      tester
+          .widget<CommonCard>(
+            find.descendant(of: rows.last, matching: find.byType(CommonCard)),
+          )
+          .shape,
+      AppShape.of(AppRadius.vertical(top: AppCorner.xs, bottom: AppCorner.md)),
     );
 
     await tester.pumpWidget(const SizedBox.shrink());

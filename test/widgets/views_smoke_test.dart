@@ -1044,6 +1044,16 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.drag(
+          find
+              .descendant(
+                of: find.byType(PagedSheet),
+                matching: find.byType(Scrollable),
+              )
+              .last,
+          const Offset(0, -120),
+        );
+        await tester.pumpAndSettle();
         await tester.tap(find.text('GEOIP'));
         await tester.pumpAndSettle();
 

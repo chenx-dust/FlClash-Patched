@@ -262,7 +262,7 @@ class _GeoResourceListItemState extends ConsumerState<_GeoResourceListItem> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: context.textTheme.bodySmall?.copyWith(
-                      color: context.colorScheme.onSurface.opacity60,
+                      color: context.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -272,9 +272,10 @@ class _GeoResourceListItemState extends ConsumerState<_GeoResourceListItem> {
           subtitle: fileInfo == null
               ? null
               : Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 2),
-                  child: Row(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: Wrap(
                     spacing: 4,
+                    runSpacing: 4,
                     children: [
                       MetaChip(label: fileInfo.size.traffic.show),
                       MetaChip(

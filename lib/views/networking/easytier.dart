@@ -251,7 +251,7 @@ class _EasyTierNodeItem extends StatelessWidget {
           ? Text(
               l10n.relayed,
               style: context.textTheme.bodyMedium?.copyWith(
-                color: context.colorScheme.outline,
+                color: context.colorScheme.onSurfaceVariant,
               ),
             )
           : latencyMs > 0
@@ -259,6 +259,7 @@ class _EasyTierNodeItem extends StatelessWidget {
               '$latencyMs ms',
               style: context.textTheme.bodyMedium?.copyWith(
                 color: getDelayColor(latencyMs),
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             )
           : null,

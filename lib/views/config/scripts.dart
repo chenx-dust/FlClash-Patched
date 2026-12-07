@@ -58,7 +58,12 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
         label: appLocalizations.nullTip(appLocalizations.script),
       ),
       child: ReorderableListView.builder(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         buildDefaultDragHandles: false,
         itemCount: scripts.length,
         itemBuilder: (_, index) {
@@ -86,9 +91,13 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
       position: ItemPosition.get(index, length),
       child: DecorationListItem(
         contentPadding: const EdgeInsets.only(left: 16, right: 8),
-        title: Text(script.label),
+        title: Text(script.label, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: script.url != null
-            ? Text(script.lastUpdateTime.getLastUpdateTimeDesc(context))
+            ? Text(
+                script.lastUpdateTime.getLastUpdateTimeDesc(context),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              )
             : null,
         trailing: _ScriptItemMenu(
           script: script,
@@ -151,6 +160,7 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
         title: appLocalizations.save,
         value: '',
         hintText: appLocalizations.pleaseEnterScriptName,
+        keyboardType: TextInputType.text,
         inputFormatters: TextInputLimits.limit(TextInputLimits.name),
         validator: (value) => _validateName(value, script: script),
       ),
@@ -330,7 +340,6 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
             ],
           ),
         ),
-        const SizedBox(width: 8),
       ],
       body: _buildContent(scripts),
       title: appLocalizations.script,
@@ -357,14 +366,15 @@ class _ScriptItemMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     final isUpdating = ref.watch(isUpdatingProvider(script.updatingKey));
-    return SizedBox.square(
-      dimension: 40,
+    return SizedBox(
+      width: 48,
+      height: 48,
       child: FadeThroughBox(
         alignment: Alignment.center,
         child: isUpdating
             ? const Padding(
                 key: ValueKey('loading'),
-                padding: EdgeInsets.all(8),
+                padding: EdgeInsets.all(12),
                 child: CommonCircleLoading(),
               )
             : CommonPopupBox(
@@ -398,10 +408,6 @@ class _ScriptItemMenu extends ConsumerWidget {
                 ),
                 targetBuilder: (open) {
                   return IconButton(
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.standard,
-                    ),
                     tooltip: appLocalizations.more,
                     onPressed: () {
                       open();

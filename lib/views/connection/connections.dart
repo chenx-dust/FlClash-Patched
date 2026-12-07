@@ -272,12 +272,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
                       tooltip: MaterialLocalizations.of(
                         context,
                       ).closeButtonTooltip,
-                      padding: const EdgeInsets.all(4),
-                      constraints: const BoxConstraints.tightFor(
-                        width: 30,
-                        height: 30,
-                      ),
-                      iconSize: 22,
+                      iconSize: 20,
                       icon: const Icon(Symbols.close),
                       onPressed: () {
                         _handleCloseConnection(trackerInfo.id);

@@ -67,14 +67,13 @@ List<Widget> buildZeroTierChildren({
         ),
       ],
     ),
-    if (details.peers.isNotEmpty)
-      generateSectionV3(
-        title: appLocalizations.nodes,
-        items: [
-          _ZeroTierLocalNodeItem(details: details),
-          for (final peer in details.peers) _ZeroTierPeerItem(peer: peer),
-        ],
-      ),
+    generateSectionV3(
+      title: appLocalizations.nodes,
+      items: [
+        _ZeroTierLocalNodeItem(details: details),
+        for (final peer in details.peers) _ZeroTierPeerItem(peer: peer),
+      ],
+    ),
   ];
 }
 
@@ -190,6 +189,7 @@ class _ZeroTierPeerItem extends StatelessWidget {
               '${peer.latencyMs} ms',
               style: context.textTheme.bodyMedium?.copyWith(
                 color: getDelayColor(peer.latencyMs),
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             )
           : null,

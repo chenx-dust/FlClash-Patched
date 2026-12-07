@@ -315,55 +315,59 @@ class _ToneGrid extends StatelessWidget {
             final color = Color(Hct.from(hue, chroma, tone.toDouble()).toInt());
             final isSelected = tone == selectedTone.round();
             final textColor = tone <= 50 ? Colors.white : Colors.black;
-            return GestureDetector(
-              onTap: () => onToneSelected(tone.toDouble()),
-              child: SizedBox(
-                width: itemWidth,
-                height: itemWidth,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
-                      child: Container(
-                        decoration: ShapeDecoration(
-                          color: color,
-                          shape: AppShape.sm,
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          '$tone',
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (isSelected)
-                      Positioned.fill(
-                        top: -_selectionRingInset,
-                        right: -_selectionRingInset,
-                        bottom: -_selectionRingInset,
-                        left: -_selectionRingInset,
-                        child: IgnorePointer(
-                          child: Container(
-                            decoration: ShapeDecoration(
-                              shape: RoundedSuperellipseBorder(
-                                borderRadius: AppRadius.all(
-                                  AppCorner.sm + _selectionRingInset,
-                                ),
-                                side: BorderSide(
-                                  color: selectedBorderColor,
-                                  width: _selectionRingInset,
-                                ),
+            return SizedBox(
+              width: itemWidth,
+              height: itemWidth,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: Semantics(
+                      button: true,
+                      selected: isSelected,
+                      label: '$tone',
+                      child: Material(
+                        color: color,
+                        shape: AppShape.sm,
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => onToneSelected(tone.toDouble()),
+                          child: Center(
+                            child: Text(
+                              '$tone',
+                              style: context.textTheme.labelSmall?.copyWith(
+                                color: textColor,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                  if (isSelected)
+                    Positioned.fill(
+                      top: -_selectionRingInset,
+                      right: -_selectionRingInset,
+                      bottom: -_selectionRingInset,
+                      left: -_selectionRingInset,
+                      child: IgnorePointer(
+                        child: Container(
+                          decoration: ShapeDecoration(
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: AppRadius.all(
+                                AppCorner.sm + _selectionRingInset,
+                              ),
+                              side: BorderSide(
+                                color: selectedBorderColor,
+                                width: _selectionRingInset,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             );
           }).toList(),
@@ -423,7 +427,7 @@ class _ColorSchemePreview extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   label,
-                  style: TextStyle(color: fg, fontSize: 9),
+                  style: context.textTheme.labelSmall?.copyWith(color: fg),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

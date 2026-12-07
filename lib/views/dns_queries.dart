@@ -210,21 +210,23 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView> {
         valueListenable: _listController,
         builder: (_, state, _) {
           final autoScrollToEnd = state.autoScrollToEnd;
-          return FadeRotationScaleBox(
-            child: FloatingActionButton(
-              key: ValueKey(autoScrollToEnd),
-              onPressed: () {
-                if (autoScrollToEnd) {
-                  _listController.setAutoScrollToEnd(false);
-                } else {
-                  _listController.resumeAutoScrollToEnd(
-                    ref.read(dnsQueriesProvider).list,
-                  );
-                }
-              },
+          return FloatingActionButton(
+            tooltip: autoScrollToEnd
+                ? appLocalizations.stop
+                : appLocalizations.start,
+            onPressed: () {
+              if (autoScrollToEnd) {
+                _listController.setAutoScrollToEnd(false);
+              } else {
+                _listController.resumeAutoScrollToEnd(
+                  ref.read(dnsQueriesProvider).list,
+                );
+              }
+            },
+            child: FadeRotationScaleBox(
               child: autoScrollToEnd
-                  ? const Icon(Symbols.pause)
-                  : const Icon(Symbols.play_arrow),
+                  ? const Icon(Symbols.pause, key: ValueKey(true))
+                  : const Icon(Symbols.play_arrow, key: ValueKey(false)),
             ),
           );
         },
@@ -431,7 +433,7 @@ class _DnsLookupDialogState extends State<DnsLookupDialog> {
                   return null;
                 },
               ),
-              FilledButton.tonal(
+              FilledButton.tonalIcon(
                 key: const ValueKey('dns-query-type'),
                 onPressed: _querying
                     ? null
@@ -449,7 +451,9 @@ class _DnsLookupDialogState extends State<DnsLookupDialog> {
                           setState(() => _type = type);
                         }
                       },
-                child: Text(_type),
+                icon: const Icon(Symbols.arrow_drop_down),
+                iconAlignment: IconAlignment.end,
+                label: Text('${appLocalizations.recordType}: $_type'),
               ),
               if (error != null)
                 Text(
@@ -477,11 +481,18 @@ class _DnsLookupDialogState extends State<DnsLookupDialog> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(label, style: context.textTheme.labelMedium),
+                        Text(
+                          label,
+                          style: context.textTheme.labelMedium?.copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                         SelectableText(
                           value,
                           style: label == appLocalizations.error
-                              ? TextStyle(color: context.colorScheme.error)
+                              ? context.textTheme.bodyMedium?.copyWith(
+                                  color: context.colorScheme.error,
+                                )
                               : null,
                         ),
                       ],
@@ -585,12 +596,13 @@ class DnsQueryItem extends StatelessWidget {
                   ),
                 ),
               if (dnsQuery.upstream.isNotEmpty)
-                GestureDetector(
-                  onTap: _filterTap(
+                RecordLabel(
+                  label: dnsQuery.upstream,
+                  tone: RecordTone.muted,
+                  onPressed: _filterTap(
                     DnsQueryFilterType.upstream,
                     dnsQuery.upstream,
                   ),
-                  child: Text(dnsQuery.upstream, style: styles.muted),
                 ),
             ],
           ),

@@ -13,12 +13,11 @@ class OverlayNetworkLoginItem extends StatelessWidget {
     final appLocalizations = context.appLocalizations;
     return DecorationListItem(
       leading: const Icon(Symbols.login),
-      title: Text(
-        url,
-        style: context.textTheme.bodyMedium?.copyWith(
-          color: context.colorScheme.onSurfaceVariant,
-        ),
-      ),
+      title: Text(appLocalizations.needsLogin),
+      subtitle: Text(url, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onPressed: () {
+        dialogs.openUrl(url);
+      },
       trailing: FilledButton.tonalIcon(
         onPressed: () {
           dialogs.openUrl(url);

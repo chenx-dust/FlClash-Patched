@@ -8,101 +8,133 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
 
-class DeveloperView extends ConsumerWidget {
+class DeveloperView extends ConsumerStatefulWidget {
   const DeveloperView({super.key});
 
-  Widget _getDeveloperList(BuildContext context, WidgetRef ref) {
+  @override
+  ConsumerState<DeveloperView> createState() => _DeveloperViewState();
+}
+
+class _DeveloperViewState extends ConsumerState<DeveloperView> {
+  bool _isLoading = false;
+
+  Future<void> _runLoading(Future<void> Function() action) async {
+    if (_isLoading) {
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+    });
+    try {
+      await action();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  List<Widget> _buildOptionItems(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    return generateSectionV2(
-      title: appLocalizations.options,
-      items: [
+    final errorColor = context.colorScheme.error;
+    return [
+      ListItem(
+        leading: const Icon(Symbols.notifications),
+        title: Text(appLocalizations.messageTest),
+        onTap: () {
+          for (final level in MessageLevel.values) {
+            context.showNotifier(
+              '${level.name}: ${appLocalizations.messageTestTip}',
+              level: level,
+            );
+          }
+        },
+      ),
+      ListItem(
+        leading: const Icon(Symbols.bug_report),
+        title: Text(appLocalizations.logsTest),
+        onTap: () {
+          for (int i = 0; i < 1000; i++) {
+            ref
+                .read(logsProvider.notifier)
+                .add(
+                  Log.app(
+                    '[$i]${generateRandomString(maxLength: 200, minLength: 20)}',
+                  ).copyWith(logLevel: LogLevel.error),
+                );
+          }
+        },
+      ),
+      if (globalState.canCrashCore)
         ListItem(
-          title: Text(appLocalizations.messageTest),
-          minVerticalPadding: 12,
-          onTap: () {
-            for (final level in MessageLevel.values) {
-              context.showNotifier(
-                '${level.name}: ${appLocalizations.messageTestTip}',
-                level: level,
-              );
-            }
-          },
-        ),
-        ListItem(
-          title: Text(appLocalizations.logsTest),
-          minVerticalPadding: 12,
-          onTap: () {
-            for (int i = 0; i < 1000; i++) {
-              ref
-                  .read(logsProvider.notifier)
-                  .add(
-                    Log.app(
-                      '[$i]${generateRandomString(maxLength: 200, minLength: 20)}',
-                    ).copyWith(logLevel: LogLevel.error),
-                  );
-            }
-          },
-        ),
-        if (globalState.canCrashCore)
-          ListItem(
-            title: Text(appLocalizations.crashTest),
-            minVerticalPadding: 12,
-            onTap: () async {
-              final coreAction = ref.read(coreActionProvider.notifier);
-              final res = await dialogs.showMessage(
-                message: TextSpan(text: appLocalizations.confirmForceCrashCore),
-              );
-              if (res != true) {
-                return;
-              }
-              unawaited(coreAction.crash());
-            },
+          leading: Icon(Symbols.warning, color: errorColor),
+          title: Text(
+            appLocalizations.crashTest,
+            style: TextStyle(color: errorColor),
           ),
-        ListItem(
-          title: Text(appLocalizations.clearData),
-          minVerticalPadding: 12,
           onTap: () async {
-            final storeAction = ref.read(storeActionProvider.notifier);
+            final coreAction = ref.read(coreActionProvider.notifier);
             final res = await dialogs.showMessage(
-              message: TextSpan(text: appLocalizations.confirmClearAllData),
+              title: appLocalizations.crashTest,
+              message: TextSpan(text: appLocalizations.confirmForceCrashCore),
             );
             if (res != true) {
               return;
             }
-            await storeAction.handleClear();
+            unawaited(coreAction.crash());
           },
         ),
-        ListItem(
-          title: Text(appLocalizations.pruneCache),
-          minVerticalPadding: 12,
-          onTap: () async {
-            await ref.read(storeActionProvider.notifier).shakingStore();
-          },
+      ListItem(
+        leading: Icon(Symbols.delete_forever, color: errorColor),
+        title: Text(
+          appLocalizations.clearData,
+          style: TextStyle(color: errorColor),
         ),
-      ],
-    );
+        onTap: () async {
+          final storeAction = ref.read(storeActionProvider.notifier);
+          final res = await dialogs.showMessage(
+            title: appLocalizations.clearData,
+            message: TextSpan(text: appLocalizations.confirmClearAllData),
+          );
+          if (res != true) {
+            return;
+          }
+          await _runLoading(storeAction.handleClear);
+        },
+      ),
+      ListItem(
+        leading: const Icon(Symbols.cleaning_services),
+        title: Text(appLocalizations.pruneCache),
+        onTap: () => _runLoading(
+          () => ref.read(storeActionProvider.notifier).shakingStore(),
+        ),
+      ),
+    ];
   }
 
   @override
-  Widget build(BuildContext context, ref) {
+  Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final enable = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
-    return BaseScaffold(
+    return CommonScaffold(
       title: appLocalizations.developerMode,
-      body: SingleChildScrollView(
-        padding: baseInfoEdgeInsets,
-        child: Column(
-          children: [
-            CommonCard(
-              type: CommonCardType.filled,
-              radius: AppCorner.md,
-              child: ListItem.toggle(
-                padding: const EdgeInsets.only(left: 16, right: 16),
+      isLoading: _isLoading,
+      body: ListView(
+        padding: sectionPagePadding,
+        children: [
+          generateSectionV3(
+            isFirst: true,
+            items: [
+              ListItem.toggle(
+                leading: const Icon(Symbols.developer_mode),
                 title: Text(appLocalizations.developerMode),
                 value: enable,
                 onChanged: (value) {
@@ -111,11 +143,13 @@ class DeveloperView extends ConsumerWidget {
                       .update((state) => state.copyWith(developerMode: value));
                 },
               ),
-            ),
-            const SizedBox(height: 16),
-            _getDeveloperList(context, ref),
-          ],
-        ),
+            ],
+          ),
+          generateSectionV3(
+            title: appLocalizations.options,
+            items: _buildOptionItems(context),
+          ),
+        ],
       ),
     );
   }

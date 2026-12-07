@@ -180,7 +180,7 @@ class CommonCard extends StatelessWidget {
     final colorScheme = context.colorScheme;
     if (type == CommonCardType.filled) {
       if (isSelected) {
-        return colorScheme.secondaryContainer.opacity80;
+        return colorScheme.secondaryContainer;
       }
       return colorScheme.surfaceContainerHigh;
     }
@@ -375,29 +375,6 @@ class SelectIcon extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(4),
         child: const Icon(Symbols.check, size: 16),
-      ),
-    );
-  }
-}
-
-class SettingsBlock extends StatelessWidget {
-  final String title;
-  final List<Widget> settings;
-
-  const SettingsBlock({super.key, required this.title, required this.settings});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        children: [
-          InfoHeader(info: Info(label: title)),
-          Card(
-            color: context.colorScheme.surfaceContainer,
-            child: Column(children: settings),
-          ),
-        ],
       ),
     );
   }

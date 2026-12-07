@@ -179,18 +179,17 @@ class _InputDialogState extends State<InputDialog> {
           widget.actionsBuilder?.call(_textController, _handleUpdate) ??
           [
             if (widget.resetValue != null &&
-                _textController.value.text != widget.resetValue) ...[
+                _textController.value.text != widget.resetValue)
               TextButton(
                 onPressed: _handleReset,
                 child: Text(appLocalizations.reset),
               ),
-            ] else
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                child: Text(appLocalizations.cancel),
-              ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: Text(appLocalizations.cancel),
+            ),
             TextButton(
               onPressed: _handleUpdate,
               child: Text(appLocalizations.submit),
@@ -207,7 +206,7 @@ class _InputDialogState extends State<InputDialog> {
               maxLength: widget.maxLength,
               inputFormatters: widget.inputFormatters,
               obscureText: widget.obscureText ?? false,
-              keyboardType: widget.keyboardType ?? TextInputType.url,
+              keyboardType: widget.keyboardType ?? TextInputType.text,
               textInputAction: widget.keyboardType == TextInputType.multiline
                   ? TextInputAction.newline
                   : TextInputAction.done,
@@ -297,71 +296,80 @@ class _AddDialogState extends State<AddDialog> {
     return CommonDialog(
       title: widget.title,
       actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.of(context).pop();
+          },
+          child: Text(appLocalizations.cancel),
+        ),
         TextButton(onPressed: _submit, child: Text(appLocalizations.confirm)),
       ],
       child: Form(
         autovalidateMode: AutovalidateMode.onUserInteraction,
         key: _formKey,
-        child: Wrap(
-          runSpacing: 16,
-          children: [
-            if (keyField != null)
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(
+            runSpacing: 16,
+            children: [
+              if (keyField != null)
+                TextFormField(
+                  autofocus: widget.autofocus,
+                  maxLines: 3,
+                  minLines: 1,
+                  inputFormatters: widget.keyMaxLength == null
+                      ? null
+                      : TextInputLimits.limit(widget.keyMaxLength!),
+                  controller: _keyController,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(labelText: keyField!.label),
+                  validator: (String? value) {
+                    String? res;
+                    if (keyField!.validator != null) {
+                      res = keyField!.validator!(value);
+                    }
+                    if (res != null) {
+                      return res;
+                    }
+                    if (value == null || value.isEmpty) {
+                      return appLocalizations.emptyTip(appLocalizations.key);
+                    }
+                    return null;
+                  },
+                ),
               TextFormField(
-                autofocus: widget.autofocus,
+                autofocus: widget.autofocus && keyField == null,
                 maxLines: 3,
                 minLines: 1,
-                inputFormatters: widget.keyMaxLength == null
+                inputFormatters: widget.valueMaxLength == null
                     ? null
-                    : TextInputLimits.limit(widget.keyMaxLength!),
-                controller: _keyController,
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(labelText: keyField!.label),
+                    : TextInputLimits.limit(widget.valueMaxLength!),
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.done,
+                controller: _valueController,
+                decoration: InputDecoration(
+                  labelText: valueField.label,
+                  helperText: widget.valueHelperText,
+                ),
+                onFieldSubmitted: (_) {
+                  _submit();
+                },
                 validator: (String? value) {
                   String? res;
-                  if (keyField!.validator != null) {
-                    res = keyField!.validator!(value);
+                  if (valueField.validator != null) {
+                    res = valueField.validator!(value);
                   }
                   if (res != null) {
                     return res;
                   }
                   if (value == null || value.isEmpty) {
-                    return appLocalizations.emptyTip(appLocalizations.key);
+                    return appLocalizations.emptyTip(appLocalizations.value);
                   }
                   return null;
                 },
               ),
-            TextFormField(
-              autofocus: widget.autofocus && keyField == null,
-              maxLines: 3,
-              minLines: 1,
-              inputFormatters: widget.valueMaxLength == null
-                  ? null
-                  : TextInputLimits.limit(widget.valueMaxLength!),
-              keyboardType: TextInputType.text,
-              textInputAction: TextInputAction.done,
-              controller: _valueController,
-              decoration: InputDecoration(
-                labelText: valueField.label,
-                helperText: widget.valueHelperText,
-              ),
-              onFieldSubmitted: (_) {
-                _submit();
-              },
-              validator: (String? value) {
-                String? res;
-                if (valueField.validator != null) {
-                  res = valueField.validator!(value);
-                }
-                if (res != null) {
-                  return res;
-                }
-                if (value == null || value.isEmpty) {
-                  return appLocalizations.emptyTip(appLocalizations.value);
-                }
-                return null;
-              },
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

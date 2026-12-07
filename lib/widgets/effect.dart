@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/widgets/inherited.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,8 +43,8 @@ class _EffectGestureDetectorState extends State<EffectGestureDetector>
   Widget build(BuildContext context) {
     return AnimatedScale(
       scale: _scale,
-      duration: kThemeAnimationDuration,
-      curve: Curves.easeOut,
+      duration: context.motionDuration(kThemeAnimationDuration),
+      curve: Easing.standard,
       child: GestureDetector(
         onLongPress: widget.onLongPress,
         onLongPressStart: (_) {
@@ -80,19 +81,25 @@ class _CommonExpandIconState extends State<CommonExpandIcon>
   static final Animatable<double> _iconTurnTween = Tween<double>(
     begin: 0.0,
     end: 0.5,
-  ).chain(CurveTween(curve: Curves.fastOutSlowIn));
+  ).chain(CurveTween(curve: Easing.standard));
 
   @override
   void initState() {
     super.initState();
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 200),
+      duration: midDuration,
       vsync: this,
     );
     _iconTurns = _animationController.drive(_iconTurnTween);
     if (widget.expand) {
       _animationController.value = pi;
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animationController.duration = context.motionDuration(midDuration);
   }
 
   @override

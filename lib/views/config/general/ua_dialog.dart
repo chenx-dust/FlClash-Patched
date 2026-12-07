@@ -25,6 +25,7 @@ class _UaDialogState extends State<_UaDialog> {
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _customController;
+  final _customFocusNode = FocusNode();
   late String _groupValue;
 
   @override
@@ -46,6 +47,11 @@ class _UaDialogState extends State<_UaDialog> {
     if (value == _customUaValue) {
       setState(() {
         _groupValue = value;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _customFocusNode.requestFocus();
+        }
       });
       return;
     }
@@ -70,6 +76,7 @@ class _UaDialogState extends State<_UaDialog> {
   @override
   void dispose() {
     _customController.dispose();
+    _customFocusNode.dispose();
     super.dispose();
   }
 
@@ -125,51 +132,45 @@ class _UaDialogState extends State<_UaDialog> {
               ListItem.radio(
                 value: _customUaValue,
                 onTap: () {
-                  setState(() {
-                    _groupValue = _customUaValue;
-                  });
+                  _handleChanged(_customUaValue);
                 },
-                title: Builder(
-                  builder: (context) {
-                    final titleStyle = DefaultTextStyle.of(context).style;
-                    return TextFormField(
-                      enabled: _groupValue == _customUaValue,
-                      style: titleStyle,
-                      maxLength: TextInputLimits.userAgent,
-                      inputFormatters: TextInputLimits.limit(
-                        TextInputLimits.userAgent,
-                      ),
-                      decoration: InputDecoration(
-                        isCollapsed: true,
-                        contentPadding: EdgeInsets.zero,
-                        border: InputBorder.none,
-                        counterText: '',
-                        hintStyle: titleStyle,
-                        hintText: appLocalizations.custom,
-                      ),
-                      keyboardType: TextInputType.url,
-                      maxLines: 1,
-                      controller: _customController,
-                      onChanged: (value) {
-                        setState(() {
-                          _groupValue = _customUaValue;
-                        });
-                      },
-                      onFieldSubmitted: (_) {
-                        _handleSubmit();
-                      },
-                      validator: (value) {
-                        if (_groupValue == _customUaValue &&
-                            (value == null || value.trim().isEmpty)) {
-                          return appLocalizations.emptyTip(
-                            appLocalizations.userAgent,
-                          );
-                        }
-                        return null;
-                      },
-                    );
-                  },
-                ),
+                title: Text(appLocalizations.custom),
+              ),
+              AnimatedSize(
+                duration: context.motionDuration(midDuration),
+                curve: Easing.standard,
+                alignment: Alignment.topCenter,
+                child: _groupValue == _customUaValue
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                        child: TextFormField(
+                          focusNode: _customFocusNode,
+                          maxLength: TextInputLimits.userAgent,
+                          inputFormatters: TextInputLimits.limit(
+                            TextInputLimits.userAgent,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: appLocalizations.custom,
+                            counterText: '',
+                          ),
+                          keyboardType: TextInputType.url,
+                          maxLines: 1,
+                          controller: _customController,
+                          onFieldSubmitted: (_) {
+                            _handleSubmit();
+                          },
+                          validator: (value) {
+                            if (_groupValue == _customUaValue &&
+                                (value == null || value.trim().isEmpty)) {
+                              return appLocalizations.emptyTip(
+                                appLocalizations.userAgent,
+                              );
+                            }
+                            return null;
+                          },
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ],
           ),

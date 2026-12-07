@@ -36,7 +36,7 @@ class ThemeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    return BaseScaffold(
+    return CommonScaffold(
       title: appLocalizations.theme,
       body: CustomScrollView(
         slivers: [
@@ -44,14 +44,8 @@ class ThemeView extends StatelessWidget {
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
           const _PrimaryColorItem(),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          const _PrueBlackItem(),
-          const _MonochromeTrayIconItem(),
-          const _PredictiveBackItem(),
-          if (!system.isTV) const _TvModeItem(),
-          const _TabAnimationItem(),
-          const _SwipeToSwitchPageItem(),
-          const _TextScaleFactorItem(),
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          _ThemeSettingsSection(showTvMode: !system.isTV),
+          const SliverToBoxAdapter(child: SizedBox(height: 16)),
         ],
       ),
     );
@@ -60,22 +54,22 @@ class ThemeView extends StatelessWidget {
 
 class ItemCard extends StatelessWidget {
   final Widget child;
-  final Info info;
+  final String title;
   final List<Widget> actions;
 
   const ItemCard({
     super.key,
-    required this.info,
+    required this.title,
     required this.child,
     this.actions = const [],
   });
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      runSpacing: 16,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InfoHeader(info: info, actions: actions),
+        ListHeader(title: title, actions: actions),
         child,
       ],
     );
@@ -110,44 +104,23 @@ class _ThemeModeItem extends ConsumerWidget {
     ];
     return SliverToBoxAdapter(
       child: ItemCard(
-        info: Info(
-          label: appLocalizations.themeMode,
-          iconData: Symbols.brightness_high,
-        ),
-        child: Container(
+        title: appLocalizations.themeMode,
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          height: 56,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: themeModeItems.length,
-            itemBuilder: (_, index) {
-              final themeModeItem = themeModeItems[index];
-              return CommonCard(
-                isSelected: themeModeItem.themeMode == themeMode,
-                onPressed: () {
-                  ref
-                      .read(themeSettingProvider.notifier)
-                      .update(
-                        (state) =>
-                            state.copyWith(themeMode: themeModeItem.themeMode),
-                      );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      Flexible(child: Icon(themeModeItem.iconData)),
-                      const SizedBox(width: 8),
-                      Flexible(child: Text(themeModeItem.label)),
-                    ],
-                  ),
+          child: ConnectedButtonGroup<ThemeMode>(
+            items: [
+              for (final item in themeModeItems)
+                ConnectedButtonGroupItem<ThemeMode>(
+                  value: item.themeMode,
+                  icon: item.iconData,
+                  label: item.label,
                 ),
-              );
-            },
-            separatorBuilder: (_, _) {
-              return const SizedBox(width: 16);
+            ],
+            selected: themeMode,
+            onSelected: (value) {
+              ref
+                  .read(themeSettingProvider.notifier)
+                  .update((state) => state.copyWith(themeMode: value));
             },
           ),
         ),
@@ -298,37 +271,25 @@ class _PrimaryColorItemState extends ConsumerState<_PrimaryColorItem> {
           return true;
         },
         child: ItemCard(
-          info: Info(
-            label: appLocalizations.themeColor,
-            iconData: Symbols.palette,
-          ),
-          actions: genActions([
+          title: appLocalizations.themeColor,
+          actions: [
             if (_removablePrimaryColor == null)
               FilledButton(
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
                 onPressed: _handleChangeSchemeVariant,
                 child: Text(schemeVariant.label),
               ),
             if (_removablePrimaryColor != null)
               FilledButton(
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
                 onPressed: _clearRemovable,
                 child: Text(appLocalizations.cancel),
               ),
             if (_removablePrimaryColor == null && !isEquals)
               IconButton.filledTonal(
                 tooltip: context.appLocalizations.reset,
-                iconSize: 20,
-                padding: const EdgeInsets.all(4),
-                visualDensity: VisualDensity.compact,
                 onPressed: _handleReset,
                 icon: const Icon(Symbols.replay),
               ),
-          ], space: 8),
+          ],
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             child: _PrimaryColorGrid(
@@ -452,15 +413,16 @@ class _PrimaryColorTile extends StatelessWidget {
             ),
           ),
           if (isRemovable)
-            Container(
-              color: Colors.white.opacity0,
+            Padding(
               padding: const EdgeInsets.all(8),
               child: IconButton.filledTonal(
                 tooltip: context.appLocalizations.delete,
                 onPressed: onDelete,
-                padding: const EdgeInsets.all(12),
-                iconSize: 30,
-                icon: Icon(color: context.colorScheme.primary, Symbols.delete),
+                style: IconButton.styleFrom(
+                  backgroundColor: context.colorScheme.errorContainer,
+                  foregroundColor: context.colorScheme.onErrorContainer,
+                ),
+                icon: const Icon(Symbols.delete),
               ),
             ),
         ],
@@ -484,8 +446,39 @@ class _AddPrimaryColorTile extends StatelessWidget {
       child: IconButton.filledTonal(
         tooltip: context.appLocalizations.add,
         onPressed: onPressed,
-        iconSize: 32,
-        icon: Icon(color: context.colorScheme.primary, Symbols.add),
+        style: IconButton.styleFrom(shape: AppShape.md),
+        icon: const Icon(Symbols.add),
+      ),
+    );
+  }
+}
+
+class _ThemeSettingsSection extends ConsumerWidget {
+  final bool showTvMode;
+
+  const _ThemeSettingsSection({required this.showTvMode});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final supportsPredictiveBack = system.supportsPredictiveBack(
+      ref.watch(versionProvider),
+    );
+    return SliverPadding(
+      padding: sectionPagePadding,
+      sliver: SliverToBoxAdapter(
+        child: generateSectionV3(
+          title: context.appLocalizations.options,
+          isFirst: true,
+          items: [
+            const _PrueBlackItem(),
+            if (system.isLinux) const _MonochromeTrayIconItem(),
+            if (supportsPredictiveBack) const _PredictiveBackItem(),
+            if (showTvMode) const _TvModeItem(),
+            const _TabAnimationItem(),
+            const _SwipeToSwitchPageItem(),
+            const _TextScaleFactorItem(),
+          ],
+        ),
       ),
     );
   }
@@ -500,23 +493,15 @@ class _PrueBlackItem extends ConsumerWidget {
     final prueBlack = ref.watch(
       themeSettingProvider.select((state) => state.pureBlack),
     );
-    return SliverToBoxAdapter(
-      child: ListItem.toggle(
-        leading: const Icon(Symbols.contrast),
-        horizontalTitleGap: 12,
-        title: Text(
-          appLocalizations.pureBlackMode,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: context.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        value: prueBlack,
-        onChanged: (value) {
-          ref
-              .read(themeSettingProvider.notifier)
-              .update((state) => state.copyWith(pureBlack: value));
-        },
-      ),
+    return ListItem.toggle(
+      leading: const Icon(Symbols.contrast),
+      title: Text(appLocalizations.pureBlackMode),
+      value: prueBlack,
+      onChanged: (value) {
+        ref
+            .read(themeSettingProvider.notifier)
+            .update((state) => state.copyWith(pureBlack: value));
+      },
     );
   }
 }
@@ -526,29 +511,18 @@ class _MonochromeTrayIconItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!system.isLinux) {
-      return const SliverToBoxAdapter();
-    }
     final monochromeTrayIcon = ref.watch(
       themeSettingProvider.select((state) => state.monochromeTrayIcon),
     );
-    return SliverToBoxAdapter(
-      child: ListItem.toggle(
-        leading: const Icon(Symbols.filter_b_and_w),
-        horizontalTitleGap: 12,
-        title: Text(
-          context.appLocalizations.monochromeTrayIcon,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: context.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        value: monochromeTrayIcon,
-        onChanged: (value) {
-          ref
-              .read(themeSettingProvider.notifier)
-              .update((state) => state.copyWith(monochromeTrayIcon: value));
-        },
-      ),
+    return ListItem.toggle(
+      leading: const Icon(Symbols.filter_b_and_w),
+      title: Text(context.appLocalizations.monochromeTrayIcon),
+      value: monochromeTrayIcon,
+      onChanged: (value) {
+        ref
+            .read(themeSettingProvider.notifier)
+            .update((state) => state.copyWith(monochromeTrayIcon: value));
+      },
     );
   }
 }
@@ -558,32 +532,18 @@ class _PredictiveBackItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final supportsPredictiveBack = system.supportsPredictiveBack(
-      ref.watch(versionProvider),
-    );
-    if (!supportsPredictiveBack) {
-      return const SliverToBoxAdapter();
-    }
     final predictiveBack = ref.watch(
       themeSettingProvider.select((state) => state.predictiveBack),
     );
-    return SliverToBoxAdapter(
-      child: ListItem.toggle(
-        leading: const Icon(Symbols.swipe_right_alt),
-        horizontalTitleGap: 12,
-        title: Text(
-          context.appLocalizations.predictiveBack,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: context.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        value: predictiveBack,
-        onChanged: (value) {
-          ref
-              .read(themeSettingProvider.notifier)
-              .update((state) => state.copyWith(predictiveBack: value));
-        },
-      ),
+    return ListItem.toggle(
+      leading: const Icon(Symbols.swipe_right_alt),
+      title: Text(context.appLocalizations.predictiveBack),
+      value: predictiveBack,
+      onChanged: (value) {
+        ref
+            .read(themeSettingProvider.notifier)
+            .update((state) => state.copyWith(predictiveBack: value));
+      },
     );
   }
 }
@@ -594,7 +554,6 @@ class _TvModeItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _appSettingToggle(
-      context: context,
       ref: ref,
       icon: Symbols.tv,
       title: context.appLocalizations.tvMode,
@@ -610,7 +569,6 @@ class _TabAnimationItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _appSettingToggle(
-      context: context,
       ref: ref,
       icon: Symbols.animation,
       title: context.appLocalizations.tabAnimation,
@@ -626,7 +584,6 @@ class _SwipeToSwitchPageItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _appSettingToggle(
-      context: context,
       ref: ref,
       icon: Symbols.swipe,
       title: context.appLocalizations.swipeToSwitchPage,
@@ -637,7 +594,6 @@ class _SwipeToSwitchPageItem extends ConsumerWidget {
 }
 
 Widget _appSettingToggle({
-  required BuildContext context,
   required WidgetRef ref,
   required IconData icon,
   required String title,
@@ -645,23 +601,15 @@ Widget _appSettingToggle({
   required AppSettingProps Function(AppSettingProps state, bool value) update,
 }) {
   final value = ref.watch(appSettingProvider.select(select));
-  return SliverToBoxAdapter(
-    child: ListItem.toggle(
-      leading: Icon(icon),
-      horizontalTitleGap: 12,
-      title: Text(
-        title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          color: context.colorScheme.onSurfaceVariant,
-        ),
-      ),
-      value: value,
-      onChanged: (next) {
-        ref
-            .read(appSettingProvider.notifier)
-            .update((state) => update(state, next));
-      },
-    ),
+  return ListItem.toggle(
+    leading: Icon(icon),
+    title: Text(title),
+    value: value,
+    onChanged: (next) {
+      ref
+          .read(appSettingProvider.notifier)
+          .update((state) => update(state, next));
+    },
   );
 }
 
@@ -675,83 +623,76 @@ class _TextScaleFactorItem extends ConsumerWidget {
       themeSettingProvider.select((state) => state.textScale),
     );
     final String process = '${(textScale.scale * 100).round()}%';
-    return SliverToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: ListItem.toggle(
-              leading: const Icon(Symbols.text_fields),
-              horizontalTitleGap: 12,
-              title: Text(
-                appLocalizations.textScale,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: context.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              value: textScale.enable,
-              onChanged: (value) {
-                ref
-                    .read(themeSettingProvider.notifier)
-                    .update((state) => state.copyWith.textScale(enable: value));
-              },
-            ),
-          ),
-          AnimatedSwitcher(
-            duration: animateDuration,
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              return SizeTransition(
-                sizeFactor: animation,
-                alignment: Alignment.topCenter,
-                child: FadeTransition(opacity: animation, child: child),
-              );
-            },
-            child: textScale.enable
-                ? Padding(
-                    key: const ValueKey(true),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      mainAxisSize: MainAxisSize.max,
-                      spacing: 32,
-                      children: [
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderDefaultsM3(context),
-                            child: Slider(
-                              padding: EdgeInsets.zero,
-                              min: minTextScale,
-                              max: maxTextScale,
-                              value: textScale.scale,
-                              onChanged: (value) {
-                                ref
-                                    .read(themeSettingProvider.notifier)
-                                    .update(
-                                      (state) => state.copyWith.textScale(
-                                        scale: value,
-                                      ),
-                                    );
-                              },
-                            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListItem.toggle(
+          leading: const Icon(Symbols.text_fields),
+          title: Text(appLocalizations.textScale),
+          value: textScale.enable,
+          onChanged: (value) {
+            ref
+                .read(themeSettingProvider.notifier)
+                .update((state) => state.copyWith.textScale(enable: value));
+          },
+        ),
+        AnimatedSwitcher(
+          duration: context.motionDuration(midDuration),
+          switchInCurve: Easing.standardDecelerate,
+          switchOutCurve: Easing.standardAccelerate,
+          transitionBuilder: (child, animation) {
+            return SizeTransition(
+              sizeFactor: animation,
+              alignment: Alignment.topCenter,
+              child: FadeTransition(opacity: animation, child: child),
+            );
+          },
+          child: textScale.enable
+              ? Padding(
+                  key: const ValueKey(true),
+                  padding: const EdgeInsets.only(
+                    left: 16,
+                    right: 16,
+                    bottom: 12,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisSize: MainAxisSize.max,
+                    spacing: 16,
+                    children: [
+                      Expanded(
+                        child: SliderTheme(
+                          data: SliderDefaultsM3(context),
+                          child: Slider(
+                            min: minTextScale,
+                            max: maxTextScale,
+                            divisions: 6,
+                            label: process,
+                            value: textScale.scale,
+                            onChanged: (value) {
+                              ref
+                                  .read(themeSettingProvider.notifier)
+                                  .update(
+                                    (state) =>
+                                        state.copyWith.textScale(scale: value),
+                                  );
+                            },
                           ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: Text(
-                            process,
-                            style: context.textTheme.titleMedium,
-                          ),
+                      ),
+                      Text(
+                        process,
+                        style: context.textTheme.labelLarge?.copyWith(
+                          color: context.colorScheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
-                      ],
-                    ),
-                  )
-                : const SizedBox(key: ValueKey(false)),
-          ),
-        ],
-      ),
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox(key: ValueKey(false)),
+        ),
+      ],
     );
   }
 }

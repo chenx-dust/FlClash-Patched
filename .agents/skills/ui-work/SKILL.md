@@ -41,11 +41,11 @@ the wrong kind of consistency.
 | Token | Value | Shortest side | Use |
 | --- | --- | --- | --- |
 | `none` | 0 | - | square edges, and the flat side of a grouped run |
-| `xs` | 4 | inset blocks | tiles clipped inside an already rounded surface |
-| `sm` | 8 | up to 48 | chips, thumbs, swatches, small square tiles |
-| `md` | 16 | up to 64 | interactive chrome: inputs, menus, buttons, popups, FAB |
+| `xs` | 4 | inset blocks / connected | inner corners of segmented list runs (`DecorationListItem`) with a 2dp gap |
+| `sm` | 8 | up to 48 | chips, thumbs, swatches, small square tiles, connected button inner corners |
+| `md` | 16 | up to 64 | interactive chrome, outer/selected corners of segmented lists (`DecorationListItem`, `CommonSelectedListItem`) |
 | `lg` | 20 | 64 to 180 | mid-size cards: dashboard tiles, proxy node cards |
-| `xl` | 24 | full-bleed | anything spanning the whole width: list rows, grouped runs, group headers |
+| `xl` | 24 | full-bleed | full-width cards and headers: profiles card, proxy group headers |
 | `xxl` | 28 | over 200 | sheets, dialogs, full-screen containers |
 | `full` | 1000 | - | pills and circles: tracks, indicators, progress, avatars |
 
@@ -64,13 +64,11 @@ shortest side, which is the rule the table encodes.
 The three tiers between `md` and `xxl` each answer to a different size class, and the split is what keeps one radius
 from being wrong for two of them.
 
-`xl` is for a surface that spans the full width. A wide, short strip needs a larger corner than its height alone
-suggests, or it stops reading as a card. Everything full-bleed shares this token and must stay on it:
-`CommonSelectedListItem`, the profiles card, the outer corners of a grouped run in `DecorationListItem`
-(`generateSectionV3`), and the proxy group header in `lib/views/proxies/list.dart`. The value is deliberately under
-half the height of a standard row, so nothing gets clamped and every one of them renders at the identical radius no
-matter which is taller. This is the one place the one-third rule is knowingly overshot; the width is what carries
-it, and `fit()` is not used here.
+`xl` is for a full-bleed surface that spans the whole width, such as the profiles card and the proxy group header in
+`lib/views/proxies/list.dart`. The value is deliberately under half the height of a standard row, so nothing gets
+clamped and every one of them renders at the identical radius no matter which is taller. Grouped and selectable list rows
+(`DecorationListItem`, `generateSectionV3`, `CommonSelectedListItem`) instead follow M3 Expressive Segmented Lists:
+`md` (`16`) outer/selected corners, `xs` (`4`) inner connected corners, and a 2dp gap between rows.
 
 `lg` is for the mid-size card that is not full-bleed: dashboard tiles and proxy node cards. It exists because `xl`
 does not fit all of them. A proxy node card's height follows the user's `ProxyCardType` setting, and at `min` it is
@@ -91,6 +89,40 @@ Nested radii are derived, never tokens. Concentric corners need `outer = inner +
 compute the outer value: `_cardRadius` in `lib/widgets/popup.dart`, `_kCornerRadius` in `lib/widgets/tab.dart`, and
 the selection ring in `lib/widgets/palette.dart` all do this. Adding an intermediate token to spell one of these out
 is what makes a scale grow without bound.
+
+## Material Design 3 & M3 Expressive Conventions
+
+- **Single-select & Mode Switchers:** Use `ConnectedButtonGroup<T>` (`lib/widgets/button_group.dart`) for 2–5 option
+  single-select toggles (2dp gap, Small 40dp height / 48dp padded target, `AppCorner.lg` 20dp outer and selected pill,
+  `AppCorner.sm` 8dp inner, pressed morph to `AppCorner.sm` / `AppCorner.xs`, Tonal `secondaryContainer` →
+  `secondary`). Avoid introducing legacy `SegmentedButton` or Cupertino-style `CommonTabBar`.
+- **Segmented Lists:** Use `generateSectionV3` + `DecorationListItem` (`AppCorner.md` 16dp outer/selected/dragging
+  corners, `AppCorner.xs` 4dp inner connected corners, 2dp bottom gap on non-end rows, no `Divider`, `minTileHeight:
+  56`) and `CommonSelectedListItem` (`AppCorner.md`, `minTileHeight: 56`). Because `DecorationListItem` renders `56dp` +
+  `2dp` gap (`58dp` floor), never hardcode tight `itemExtent` values below `58dp` on segmented lists.
+- **Options, Filters & Banners:** Prefer M3 `ChoiceChip`, `FilterChip`, and `ActionChip` (inheriting `AppShape.sm`) over
+  custom card rows or raw `GestureDetector`-wrapped `MetaChip`s. Do not use legacy `MaterialBanner`; use tonal
+  `Material` or `CommonCard(type: CommonCardType.filled)` banners.
+- **Sheets, Scrims & Dialogs:** Bottom sheets and side sheets use `colorScheme.surfaceContainerLow`
+  (`AdaptiveSheetScaffold`, `SideSheet`, `ModalSideSheetRoute`) with a 32×4dp `onSurfaceVariant` (40% alpha) drag
+  handle; modal scrims use `colorScheme.scrim.withValues(alpha: 0.32)`. Dialogs use `CommonDialog` (`surfaceContainerHigh`),
+  keep a `Cancel` button on input/form/edit dialogs (including alongside `Reset`), tint destructive actions with
+  `colorScheme.error`, and pass `cancelable: false` for read-only alerts.
+- **Color, Contrast & Typography:** Never hardcode `Colors.white`/`black`/`grey`/`red`/`green`/`orange` or use
+  `colorScheme.outline` / `.opacity60` / `.toLight` for readable text; use `colorScheme.onSurface`, `onSurfaceVariant`,
+  `error`, or `onSecondaryContainer`. Use `TextTheme` roles instead of raw `fontSize` / `.adjustSize`, and apply
+  `FontFeature.tabularFigures()` to live counters, delays, percentages, traffic totals, and aligned numbers.
+- **Touch Targets, Semantics, Motion & Safe Area:**
+  - Maintain >= 48×48dp touch targets on touch surfaces (`MaterialTapTargetSize.padded`, `VisualDensity.standard` on
+    `CommonMinFilledButtonTheme` / `CommonMinIconButtonTheme`); reserve compact pointer density for desktop-only
+    toolbars such as `FindPanel` in `lib/pages/editor.dart`.
+  - Provide a localized `tooltip` on every icon-only `IconButton` and `FloatingActionButton` (including collapsed
+    extended FABs), and avoid `ExcludeFocus` around interactive controls.
+  - Wrap animation durations in `context.motionDuration(...)` (respecting `disableAnimations`) and use M3
+    `Easing.standard` / `Easing.emphasizedDecelerate` / `Easing.emphasizedAccelerate` curves instead of
+    `Curves.easeOutBack` / `Curves.easeInOutCubic`.
+  - Because `CommonScaffold` uses `SafeArea(bottom: false)`, scrollable views with explicit `padding` (e.g.
+    `sectionPagePadding`) must include bottom safe-area / `BottomInsetScope.of(context)` clearance.
 
 ## Pitfalls
 

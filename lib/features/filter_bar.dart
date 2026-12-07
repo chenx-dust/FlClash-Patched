@@ -73,9 +73,9 @@ class FilterChipBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final showBar = visible || active;
     return AnimatedSwitcher(
-      duration: animateDuration,
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
+      duration: context.motionDuration(midDuration),
+      switchInCurve: Easing.emphasizedDecelerate,
+      switchOutCurve: Easing.emphasizedAccelerate,
       transitionBuilder: (child, animation) {
         return SizeTransition(
           sizeFactor: animation,
@@ -110,10 +110,7 @@ class FilterChipBar extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: context.textTheme.bodyMedium?.copyWith(
-                                  color: context
-                                      .colorScheme
-                                      .onSurfaceVariant
-                                      .opacity60,
+                                  color: context.colorScheme.onSurfaceVariant,
                                 ),
                               )
                             : _ChipRowFade(

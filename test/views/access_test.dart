@@ -395,15 +395,30 @@ void main() {
     });
   });
 
-  testWidgets('enabled banner uses the surface background', (tester) async {
+  testWidgets('status banner reflects enabled and disabled states', (
+    tester,
+  ) async {
     seedAccessControl(const AccessControlProps(enable: true));
     await pumpAccessView(tester);
 
-    final banner = tester.widget<MaterialBanner>(find.byType(MaterialBanner));
+    final banner = find.byKey(const ValueKey('access-status-banner'));
+    expect(banner, findsOneWidget);
+    final enabledMaterial = tester.widget<Material>(banner);
     expect(
-      banner.backgroundColor,
-      Theme.of(tester.element(find.byType(MaterialBanner))).colorScheme.surface,
+      enabledMaterial.color,
+      Theme.of(tester.element(banner)).colorScheme.surface,
     );
+
+    await teardownView(tester);
+    seedAccessControl(const AccessControlProps(enable: false));
+    await pumpAccessView(tester);
+
+    final disabledMaterial = tester.widget<Material>(banner);
+    expect(
+      disabledMaterial.color,
+      Theme.of(tester.element(banner)).colorScheme.surfaceContainerLow,
+    );
+    expect(find.widgetWithText(FilledButton, 'Turn on'), findsOneWidget);
 
     await teardownView(tester);
   });

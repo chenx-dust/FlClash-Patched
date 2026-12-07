@@ -81,6 +81,7 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
 
   Future<void> _handleReset() async {
     final res = await dialogs.showMessage(
+      title: context.appLocalizations.reset,
       message: TextSpan(text: context.appLocalizations.resetTip),
     );
     if (res != true) {
@@ -207,7 +208,7 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            IconButton.filledTonal(
+            IconButton(
               tooltip: _isMore
                   ? context.appLocalizations.showLess
                   : context.appLocalizations.showMore,
@@ -215,12 +216,16 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
               icon: CommonExpandIcon(expand: _isMore),
             ),
             Row(
+              spacing: 8,
               children: [
                 TextButton(
                   onPressed: _handleReset,
                   child: Text(appLocalizations.reset),
                 ),
-                const SizedBox(width: 4),
+                TextButton(
+                  onPressed: Navigator.of(context).pop,
+                  child: Text(appLocalizations.cancel),
+                ),
                 TextButton(
                   onPressed: _handleUpdate,
                   child: Text(appLocalizations.submit),
@@ -236,11 +241,11 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
         child: Padding(
           padding: const EdgeInsets.only(top: 8),
           child: AnimatedSize(
-            duration: midDuration,
-            curve: Curves.easeOutQuad,
+            duration: context.motionDuration(midDuration),
+            curve: Easing.standard,
             alignment: Alignment.topCenter,
             child: Column(
-              spacing: 24,
+              spacing: 16,
               children: [
                 _buildField(_fields.first, appLocalizations),
                 if (_isMore)

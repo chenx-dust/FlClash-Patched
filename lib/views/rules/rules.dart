@@ -280,10 +280,33 @@ class _RulesViewState extends ConsumerState<RulesView>
         children: [
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                _error!,
-                style: TextStyle(color: context.colorScheme.error),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Material(
+                color: context.colorScheme.errorContainer,
+                shape: AppShape.md,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Icon(
+                        Symbols.error,
+                        color: context.colorScheme.onErrorContainer,
+                      ),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: context.colorScheme.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           Expanded(
@@ -328,7 +351,7 @@ class _RulesViewState extends ConsumerState<RulesView>
     }
 
     if (_rules == null && busy) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CommonCircleLoading());
     }
 
     return NullStatusSwitcher(

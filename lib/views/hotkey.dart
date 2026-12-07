@@ -98,7 +98,7 @@ class HotKeyView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final labels = ShortcutLabels.host();
-    return BaseScaffold(
+    return CommonScaffold(
       title: appLocalizations.hotkeyManagement,
       body: ListView(
         padding: sectionPagePadding,
@@ -130,7 +130,7 @@ class _HotKeyIntro extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: ShapeDecoration(
-        color: colorScheme.secondaryContainer.opacity50,
+        color: colorScheme.secondaryContainer,
         shape: AppShape.xl,
       ),
       child: Row(
@@ -185,7 +185,7 @@ class _HotKeyItem extends ConsumerWidget {
           ? Text(
               appLocalizations.hotkeyNotSet,
               style: context.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.outline,
+                color: colorScheme.onSurfaceVariant,
               ),
             )
           : Row(
@@ -257,7 +257,7 @@ class _KeyCap extends StatelessWidget {
     final colorScheme = context.colorScheme;
     final side = isLarge ? 44.0 : 26.0;
     final foregroundColor = isError
-        ? colorScheme.error
+        ? colorScheme.onErrorContainer
         : colorScheme.onSurfaceVariant;
     final textStyle = isLarge
         ? context.textTheme.titleMedium
@@ -268,8 +268,10 @@ class _KeyCap extends StatelessWidget {
       decoration: ShapeDecoration(
         color: isPlaceholder
             ? Colors.transparent
+            : isError
+            ? colorScheme.errorContainer
             : colorScheme.surfaceContainerHighest,
-        shape: (isLarge ? AppShape.md : AppShape.sm).copyWith(
+        shape: AppShape.sm.copyWith(
           side: BorderSide(
             color: isError ? colorScheme.error : colorScheme.outlineVariant,
           ),
@@ -486,6 +488,9 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
           if (widget.hotKeyAction.key != null)
             TextButton(
               onPressed: _handleRemove,
+              style: TextButton.styleFrom(
+                foregroundColor: context.colorScheme.error,
+              ),
               child: Text(appLocalizations.remove),
             ),
           TextButton(
@@ -505,7 +510,8 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
           children: [
             _buildCapture(context, isError: isInvalid),
             AnimatedSize(
-              duration: commonDuration,
+              duration: context.motionDuration(commonDuration),
+              curve: Easing.standard,
               alignment: Alignment.topCenter,
               child: status ?? const SizedBox(width: double.infinity),
             ),

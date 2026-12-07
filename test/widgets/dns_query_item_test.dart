@@ -106,7 +106,7 @@ void main() {
     expect(find.text('1.1.1.1'), findsOneWidget);
     expect(find.text('12 ms'), findsOneWidget);
     expect(find.text('A'), findsOneWidget);
-    expect(find.text('udp://1.1.1.1:53'), findsOneWidget);
+    expect(find.text('udp://1.1.1.1:53', findRichText: true), findsOneWidget);
     final header = tester.getRect(find.byType(RecordHeader));
     final delay = tester.getRect(find.text('12 ms'));
     expect(header.right - delay.right, lessThanOrEqualTo(1));

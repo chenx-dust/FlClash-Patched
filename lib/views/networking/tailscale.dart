@@ -1,7 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/networking/common.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -44,6 +43,7 @@ List<Widget> buildTailscaleChildren({
       ),
     if (details.health.isNotEmpty)
       DecorationListItem(
+        invalid: true,
         leading: Icon(
           Symbols.health_and_safety,
           color: context.colorScheme.error,
@@ -156,33 +156,44 @@ class _TailscaleNodeItemState extends State<_TailscaleNodeItem> {
   int? _latencyMs;
 
   Widget _buildDelayText(BuildContext context) {
-    final measure = globalState.measure;
+    final onTap = widget.node.self || widget.node.ips.isEmpty ? null : _ping;
     return SizedBox(
-      width: measure.bodyMediumHeight * 4,
-      height: measure.bodyMediumHeight,
+      width: 96,
+      height: 48,
       child: FadeThroughBox(
-        alignment: Alignment.centerRight,
+        alignment: AlignmentDirectional.centerEnd,
         child: _testing
-            ? SizedBox.square(
-                dimension: measure.bodyMediumHeight,
-                child: const CommonCircleLoading(),
+            ? const SizedBox.square(
+                key: ValueKey('testing'),
+                dimension: 48,
+                child: Padding(
+                  padding: EdgeInsets.all(14),
+                  child: CommonCircleLoading(),
+                ),
               )
-            : GestureDetector(
-                onTap: widget.node.self || widget.node.ips.isEmpty
-                    ? null
-                    : _ping,
-                child: _latencyMs == null
-                    ? Icon(
-                        Symbols.bolt,
-                        fill: 1,
-                        size: measure.bodyMediumHeight,
-                      )
-                    : Text(
-                        '$_latencyMs ms',
-                        style: context.textTheme.bodyMedium?.copyWith(
-                          color: getDelayColor(_latencyMs!),
-                        ),
-                      ),
+            : _latencyMs == null
+            ? IconButton(
+                key: const ValueKey('idle'),
+                tooltip: context.appLocalizations.delayTest,
+                onPressed: onTap,
+                icon: const Icon(Symbols.bolt),
+              )
+            : TextButton(
+                key: ValueKey(_latencyMs),
+                onPressed: onTap,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Text(
+                  '$_latencyMs ms',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: context.textTheme.bodyMedium?.copyWith(
+                    color: getDelayColor(_latencyMs!),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
       ),
     );
@@ -241,7 +252,7 @@ class _TailscaleNodeItemState extends State<_TailscaleNodeItem> {
     ];
     final color = node.online
         ? context.colorScheme.primary
-        : context.colorScheme.outline;
+        : context.colorScheme.onSurfaceVariant;
     return DecorationListItem(
       leading: Icon(_nodeIcon(node.os), color: color),
       title: Text(widget.displayName),

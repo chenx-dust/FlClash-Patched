@@ -19,11 +19,14 @@ class Dialogs {
     bool? dismissible,
     bool filter = true,
   }) async {
+    final targetContext = context ?? _context;
     return showModal<T>(
       useRootNavigator: true,
-      context: context ?? _context,
+      context: targetContext,
       configuration: FadeScaleTransitionConfiguration(
-        barrierColor: Colors.black38,
+        barrierColor: Theme.of(
+          targetContext,
+        ).colorScheme.scrim.withValues(alpha: 0.32),
         barrierDismissible: dismissible ?? true,
       ),
       builder: (_) => child,
@@ -77,7 +80,9 @@ class Dialogs {
               child: SingleChildScrollView(
                 child: SelectableText.rich(
                   TextSpan(
-                    style: Theme.of(context).textTheme.labelLarge,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: context.colorScheme.onSurfaceVariant,
+                    ),
                     children: [message],
                   ),
                   style: const TextStyle(overflow: TextOverflow.visible),
@@ -98,7 +103,6 @@ class Dialogs {
         builder: (context) {
           final appLocalizations = context.appLocalizations;
           return CommonDialog(
-            backgroundColor: context.colorScheme.surfaceContainerLow,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             title: appLocalizations.tip,
             actions: [
@@ -127,6 +131,7 @@ class Dialogs {
         title: title,
         value: value,
         labelText: appLocalizations.url,
+        keyboardType: TextInputType.url,
         inputFormatters: TextInputLimits.limit(TextInputLimits.url),
         validator: (value) {
           if (value == null || value.isEmpty) {
