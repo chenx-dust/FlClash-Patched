@@ -24,7 +24,6 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 import io.flutter.plugin.common.PluginRegistry.RequestPermissionsResultListener
-import java.util.concurrent.ConcurrentHashMap
 
 class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     private lateinit var channel: MethodChannel
@@ -35,9 +34,8 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     private var activityBinding: ActivityPluginBinding? = null
     private var pendingPermissionResult: Result? = null
     private var rationaleBeforeRequest: Map<String, Boolean> = emptyMap()
-    @Volatile
     private var wifiNetworkCallback: ConnectivityManager.NetworkCallback? = null
-    private val wifiInfoByNetwork = ConcurrentHashMap<Network, WifiInfo>()
+    private val wifiInfoByNetwork = mutableMapOf<Network, WifiInfo>()
     private val pendingSsidResults = mutableListOf<Result>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var ssidTimeout: Runnable? = null
@@ -347,26 +345,27 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 network: Network,
                 capabilities: NetworkCapabilities,
             ) {
-                if (wifiNetworkCallback !== this) return
                 val wifiInfo = capabilities.transportInfo as? WifiInfo
-                if (wifiInfo == null) {
-                    wifiInfoByNetwork.remove(network)
-                } else {
-                    wifiInfoByNetwork[network] = wifiInfo
-                }
-                currentSsid()?.let { ssid ->
-                    val self = this
-                    mainHandler.post {
-                        if (wifiNetworkCallback === self) {
-                            completePendingSsidResults(ssid = ssid)
-                        }
+                val self = this
+                mainHandler.post {
+                    if (wifiNetworkCallback !== self) return@post
+                    if (wifiInfo == null) {
+                        wifiInfoByNetwork.remove(network)
+                    } else {
+                        wifiInfoByNetwork[network] = wifiInfo
+                    }
+                    currentSsid()?.let { ssid ->
+                        completePendingSsidResults(ssid = ssid)
                     }
                 }
             }
 
             override fun onLost(network: Network) {
-                if (wifiNetworkCallback !== this) return
-                wifiInfoByNetwork.remove(network)
+                val self = this
+                mainHandler.post {
+                    if (wifiNetworkCallback !== self) return@post
+                    wifiInfoByNetwork.remove(network)
+                }
             }
         }
         val request = NetworkRequest.Builder()

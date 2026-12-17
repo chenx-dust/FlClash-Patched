@@ -10,6 +10,9 @@ import cc.chenx.flclash.invokeMethodOnMainThread
 import cc.chenx.flclash.common.Components
 import cc.chenx.flclash.models.SharedState
 import com.google.gson.Gson
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
+import com.google.gson.JsonParser
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -34,8 +37,9 @@ class ServicePlugin :
     private var activityLifecycle: Lifecycle? = null
     private var isEngineAttached = false
     private var isInitialized = false
-    private var isActivityStarted = false
+    private var isForeground = false
     private var isListenerAttached = false
+    private val eventBuffer = BackgroundEventBuffer()
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         synchronized(listenerLock) {
@@ -63,8 +67,9 @@ class ServicePlugin :
         synchronized(listenerLock) {
             isEngineAttached = false
             isInitialized = false
-            isActivityStarted = false
+            isForeground = false
             isListenerAttached = false
+            eventBuffer.clear()
             ServiceController.setEventListener(null)
         }
     }
@@ -74,16 +79,10 @@ class ServicePlugin :
         val lifecycle = (binding.activity as? LifecycleOwner)?.lifecycle
         if (lifecycle != null) {
             activityLifecycle = lifecycle
-            synchronized(listenerLock) {
-                isActivityStarted = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-                syncEventListenerLocked()
-            }
+            setForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
             lifecycle.addObserver(this)
         } else {
-            synchronized(listenerLock) {
-                isActivityStarted = true
-                syncEventListenerLocked()
-            }
+            setForeground(true)
         }
     }
 
@@ -100,30 +99,30 @@ class ServicePlugin :
     }
 
     override fun onStart(owner: LifecycleOwner) {
-        synchronized(listenerLock) {
-            isActivityStarted = true
-            syncEventListenerLocked()
-        }
+        setForeground(true)
     }
 
     override fun onStop(owner: LifecycleOwner) {
-        synchronized(listenerLock) {
-            isActivityStarted = false
-            syncEventListenerLocked()
-        }
+        setForeground(false)
     }
 
     private fun detachActivityLifecycle() {
         activityLifecycle?.removeObserver(this)
         activityLifecycle = null
+        setForeground(false)
+    }
+
+    private fun setForeground(foreground: Boolean) {
         synchronized(listenerLock) {
-            isActivityStarted = false
-            syncEventListenerLocked()
+            isForeground = foreground
+            if (foreground && isEngineAttached && isInitialized) {
+                dispatchEventsLocked(eventBuffer.drain())
+            }
         }
     }
 
     private fun syncEventListenerLocked(): Result<Unit> {
-        val shouldAttach = isEngineAttached && isInitialized && isActivityStarted
+        val shouldAttach = isEngineAttached && isInitialized
         if (shouldAttach == isListenerAttached) {
             return Result.success(Unit)
         }
@@ -172,6 +171,7 @@ class ServicePlugin :
         synchronized(listenerLock) {
             isInitialized = false
             isListenerAttached = false
+            eventBuffer.clear()
             ServiceController.setEventListener(null)
         }
         result.success(true)
@@ -244,8 +244,119 @@ class ServicePlugin :
     }
 
     private fun sendEvent(value: String?) {
-        scope.launch(Dispatchers.Main) {
-            channel.invokeMethod("event", value)
+        val pending = synchronized(listenerLock) {
+            if (!isEngineAttached || !isInitialized) return
+            if (isForeground) {
+                dispatchEventsLocked(listOf(value))
+                return
+            }
+            value
         }
+        val filtered = filterBackgroundEvent(pending) ?: return
+        synchronized(listenerLock) {
+            if (!isEngineAttached || !isInitialized) return
+            if (isForeground) {
+                dispatchEventsLocked(listOf(filtered))
+            } else {
+                eventBuffer.enqueue(filtered)
+            }
+        }
+    }
+
+    private fun dispatchEventsLocked(events: List<String?>) {
+        if (events.isEmpty()) return
+        scope.launch(Dispatchers.Main) {
+            events.forEach { event ->
+                channel.invokeMethod("event", event)
+            }
+        }
+    }
+
+    companion object {
+        internal const val MAX_BUFFERED_EVENTS = 128
+        private val TRANSIENT_EVENT_TYPES = setOf("log", "delay", "request", "dns")
+
+        internal fun filterBackgroundEvent(value: String?): String? {
+            if (value.isNullOrEmpty()) return null
+            val root = runCatching { JsonParser.parseString(value) }.getOrNull() ?: return value
+            if (root.isJsonObject) {
+                val obj = root.asJsonObject
+                if (obj.has("method")) {
+                    val method = obj.get("method")
+                        ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                        ?.asString
+                    if (method != "message") return value
+                    val arguments = obj.get("arguments") ?: return null
+                    if (arguments.isJsonArray) {
+                        val original = arguments.asJsonArray
+                        val kept = filterEventArray(original)
+                        if (kept.size() == 0) return null
+                        if (kept.size() == original.size()) return value
+                        obj.add("arguments", kept)
+                        return obj.toString()
+                    }
+                    if (arguments.isJsonObject) {
+                        return if (isTransientEvent(arguments)) null else value
+                    }
+                    return value
+                }
+                if (obj.has("type")) {
+                    return if (isTransientEvent(obj)) null else value
+                }
+                return value
+            }
+            if (root.isJsonArray) {
+                val original = root.asJsonArray
+                val kept = filterEventArray(original)
+                if (kept.size() == 0) return null
+                if (kept.size() == original.size()) return value
+                return kept.toString()
+            }
+            return value
+        }
+
+        private fun filterEventArray(array: JsonArray): JsonArray {
+            val kept = JsonArray()
+            for (item in array) {
+                if (!isTransientEvent(item)) {
+                    kept.add(item)
+                }
+            }
+            return kept
+        }
+
+        private fun isTransientEvent(element: JsonElement): Boolean {
+            if (!element.isJsonObject) return false
+            val type = element.asJsonObject.get("type")
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                ?.asString
+            return type in TRANSIENT_EVENT_TYPES
+        }
+    }
+}
+
+internal class BackgroundEventBuffer(
+    private val maxSize: Int = ServicePlugin.MAX_BUFFERED_EVENTS,
+) {
+    private val queue = ArrayDeque<String>()
+
+    fun enqueue(event: String) {
+        while (queue.size >= maxSize) {
+            queue.removeFirst()
+        }
+        queue.addLast(event)
+    }
+
+    fun drain(): List<String> {
+        if (queue.isEmpty()) return emptyList()
+        val drained = ArrayList<String>(queue.size)
+        while (queue.isNotEmpty()) {
+            drained.add(queue.removeFirst())
+        }
+        return drained
+    }
+
+    fun clear() {
+        queue.clear()
     }
 }

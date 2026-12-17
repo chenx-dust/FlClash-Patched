@@ -122,7 +122,7 @@ class VpnService : SystemVpnService(), ManagedService {
 
     private fun handleStart(options: VpnOptions) {
         val mtu = options.mtu ?: 9000
-        val fd = with(Builder()) {
+        val tunInterface = with(Builder()) {
             addAddressAndRoutes(options)
             addDnsServers(options)
             setMtu(mtu)
@@ -132,52 +132,66 @@ class VpnService : SystemVpnService(), ManagedService {
             if (options.allowBypass) {
                 allowBypass()
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && options.systemProxy) {
-                GlobalState.log("Enable VPN HTTP proxy")
-                setHttpProxy(
-                    ProxyInfo.buildDirectProxy(
-                        LOCAL_HOST,
-                        options.port,
-                        options.bypassDomain,
-                    ),
-                )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                setMetered(false)
+                if (options.systemProxy) {
+                    GlobalState.log("Enable VPN HTTP proxy")
+                    setHttpProxy(
+                        ProxyInfo.buildDirectProxy(
+                            LOCAL_HOST,
+                            options.port,
+                            options.bypassDomain,
+                        ),
+                    )
+                }
             }
-            establish()?.detachFd()
+            establish()
                 ?: error("VPN establishment was rejected by the system")
         }
-        synchronized(underlyingNetworkLock) {
-            vpnEstablished = true
-            setUnderlyingNetworks(underlyingNetwork?.let { arrayOf(it) })
-        }
-        synchronized(tunLock) {
-            tunRunning = true
-            try {
-                // A Core that fails to take the descriptor leaves the system
-                // routes pointing at an interface nothing reads, and it no
-                // longer keeps its own sockets out of them: every connection
-                // then hangs until it times out. Tear the VPN down instead of
-                // reporting a start that only looks successful.
-                check(
-                    Core.startTun(
-                        fd = fd,
-                        protect = this::protect,
-                        resolveUid = this::resolveUid,
-                        resolvePackage = this::resolvePackage,
-                        options = Core.TunOptions(
-                            stack = options.stack,
-                            address = options.tunAddress,
-                            dns = options.tunDns,
-                            mtu = mtu,
-                            disableIcmpForwarding = options.disableIcmpForwarding,
-                            endpointIndependentNat = options.endpointIndependentNat,
-                            congestionController = options.congestionController.orEmpty(),
-                            forwardMulticast = options.forwardMulticast,
+        var fdDetached = false
+        try {
+            synchronized(underlyingNetworkLock) {
+                setUnderlyingNetworks(underlyingNetwork?.let { arrayOf(it) })
+                vpnEstablished = true
+            }
+            val tunOptions = Core.TunOptions(
+                stack = options.stack,
+                address = options.tunAddress,
+                dns = options.tunDns,
+                mtu = mtu,
+                disableIcmpForwarding = options.disableIcmpForwarding,
+                endpointIndependentNat = options.endpointIndependentNat,
+                congestionController = options.congestionController.orEmpty(),
+                forwardMulticast = options.forwardMulticast,
+            )
+            synchronized(tunLock) {
+                tunRunning = true
+                try {
+                    // A Core that fails to take the descriptor leaves the system
+                    // routes pointing at an interface nothing reads, and it no
+                    // longer keeps its own sockets out of them: every connection
+                    // then hangs until it times out. Tear the VPN down instead of
+                    // reporting a start that only looks successful.
+                    // Core.startTun owns and closes fd on every native failure path.
+                    val fd = tunInterface.detachFd()
+                    fdDetached = true
+                    check(
+                        Core.startTun(
+                            fd = fd,
+                            protect = this::protect,
+                            resolveUid = this::resolveUid,
+                            resolvePackage = this::resolvePackage,
+                            options = tunOptions,
                         ),
-                    ),
-                ) { "Core rejected the tun file descriptor" }
-            } catch (error: Exception) {
-                stopTunLocked()
-                throw error
+                    ) { "Core rejected the tun file descriptor" }
+                } catch (error: Exception) {
+                    stopTunLocked()
+                    throw error
+                }
+            }
+        } finally {
+            if (!fdDetached) {
+                tunInterface.close()
             }
         }
     }
