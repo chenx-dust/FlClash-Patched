@@ -9,11 +9,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     let cancel: () -> Void
   }
 
+  private static let appSessionHeaderPrefix = Data("flclash-session:".utf8)
+
   private let sharedStateStore = PacketTunnelSharedStateStore()
   private let networkConfiguration = PacketTunnelNetworkConfiguration()
   private let notifyQueue = DispatchQueue(
     label: "\(PacketTunnelEnvironment.extensionBundleIdentifier).notify"
   )
+  private var activeAppSessionID: String?
   private var notifyGeneration: UInt64 = 0
   private var desiredNotifyKinds: Set<NotifyKind> = []
   private var pausedByOverflow = false
@@ -180,25 +183,27 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     _ messageData: Data,
     completionHandler: ((Data?) -> Void)?
   ) {
+    let (sessionID, payload) = unwrapAppSession(from: messageData)
     logger.debug(
-      "handleAppMessage bytes=\(messageData.count, privacy: .public)"
+      "handleAppMessage bytes=\(payload.count, privacy: .public)"
     )
     eventQueue.markCoreResponsive()
     guard let completionHandler else {
-      scheduleResumeNotifyIfNeeded()
+      scheduleSessionSyncOrResumeNotify(sessionID: sessionID)
       logger.warning("handleAppMessage ignored: missing completion handler")
       return
     }
-    if let action = notifyAction(for: messageData) {
+    if let action = notifyAction(for: payload) {
       handleNotifyMessage(
-        messageData,
+        payload,
+        sessionID: sessionID,
         action: action,
         completionHandler: completionHandler
       )
       return
     }
-    scheduleResumeNotifyIfNeeded()
-    invokeCoreMessage(messageData, completionHandler: completionHandler)
+    scheduleSessionSyncOrResumeNotify(sessionID: sessionID)
+    invokeCoreMessage(payload, completionHandler: completionHandler)
   }
 
   private func invokeCoreMessage(
@@ -246,6 +251,31 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     return try? JSONSerialization.data(withJSONObject: payload)
   }
 
+  private func unwrapAppSession(from messageData: Data) -> (
+    sessionID: String?,
+    payload: Data
+  ) {
+    let prefix = Self.appSessionHeaderPrefix
+    guard messageData.starts(with: prefix),
+      let newlineIndex = messageData[prefix.count...].firstIndex(
+        of: UInt8(ascii: "\n")
+      )
+    else {
+      return (nil, messageData)
+    }
+    guard
+      let sessionID = String(
+        data: Data(messageData[prefix.count..<newlineIndex]),
+        encoding: .utf8
+      ),
+      !sessionID.isEmpty
+    else {
+      return (nil, messageData)
+    }
+    let payloadStart = messageData.index(after: newlineIndex)
+    return (sessionID, Data(messageData[payloadStart...]))
+  }
+
   private func methodCallID(_ messageData: Data) -> String? {
     guard
       let object = try? JSONSerialization.jsonObject(with: messageData)
@@ -287,6 +317,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         return
       }
       self.notifyGeneration &+= 1
+      self.activeAppSessionID = nil
       self.desiredNotifyKinds.removeAll()
       self.pausedByOverflow = false
       let cancelled = self.pendingNotifyOperations
@@ -355,12 +386,39 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
   }
 
-  private func scheduleResumeNotifyIfNeeded() {
+  private func scheduleSessionSyncOrResumeNotify(sessionID: String?) {
     enqueueNotifyOperation { [weak self] done in
-      guard let self,
-        self.pausedByOverflow,
-        self.eventQueue.isCoreActive
-      else {
+      guard let self else {
+        done()
+        return
+      }
+      if let sessionID, sessionID != self.activeAppSessionID {
+        let previousSession = self.activeAppSessionID
+        let orphanedKinds = self.desiredNotifyKinds
+        self.activeAppSessionID = sessionID
+        self.desiredNotifyKinds.removeAll()
+        self.pausedByOverflow = false
+        self.notifyGeneration &+= 1
+        let generation = self.notifyGeneration
+        guard previousSession != nil, !orphanedKinds.isEmpty else {
+          done()
+          return
+        }
+        let methods = NotifyKind.allCases
+          .filter { orphanedKinds.contains($0) }
+          .map(\.stopMethod)
+        self.invokeNotifyMethodsSequentially(
+          methods,
+          generation: generation,
+          shouldContinue: { [weak self] in
+            self?.activeAppSessionID == sessionID
+          }
+        ) { _ in
+          done()
+        }
+        return
+      }
+      guard self.pausedByOverflow, self.eventQueue.isCoreActive else {
         done()
         return
       }
@@ -387,6 +445,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
   private func handleNotifyMessage(
     _ messageData: Data,
+    sessionID: String?,
     action: NotifyAction,
     completionHandler: @escaping (Data?) -> Void
   ) {
@@ -408,18 +467,39 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
       }
       self.notifyGeneration &+= 1
       let generation = self.notifyGeneration
+      let sessionChanged: Bool
+      let followUpMethods: [String]
+      let restorePausedOnAbort: Bool
+      if let sessionID, sessionID != self.activeAppSessionID {
+        sessionChanged = true
+        let previousSession = self.activeAppSessionID
+        let orphanedKinds = self.desiredNotifyKinds
+        self.activeAppSessionID = sessionID
+        self.desiredNotifyKinds.removeAll()
+        self.pausedByOverflow = false
+        followUpMethods = previousSession != nil
+          ? NotifyKind.allCases
+            .filter { orphanedKinds.contains($0) && $0 != action.kind }
+            .map(\.stopMethod)
+          : []
+        restorePausedOnAbort = false
+      } else {
+        sessionChanged = false
+        if self.pausedByOverflow && self.eventQueue.isCoreActive {
+          self.pausedByOverflow = false
+          followUpMethods = NotifyKind.allCases
+            .filter { self.desiredNotifyKinds.contains($0) && $0 != action.kind }
+            .map(\.startMethod)
+        } else {
+          followUpMethods = []
+        }
+        restorePausedOnAbort = true
+      }
       switch action {
       case .start(let kind):
         self.desiredNotifyKinds.insert(kind)
       case .stop(let kind):
         self.desiredNotifyKinds.remove(kind)
-      }
-      var methodsToResume: [String] = []
-      if self.pausedByOverflow && self.eventQueue.isCoreActive {
-        self.pausedByOverflow = false
-        methodsToResume = NotifyKind.allCases
-          .filter { self.desiredNotifyKinds.contains($0) && $0 != action.kind }
-          .map(\.startMethod)
       }
       self.invokeCoreMessage(messageData, completionHandler: completionHandler) {
         [weak self] in
@@ -433,13 +513,22 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             return
           }
           self.invokeNotifyMethodsSequentially(
-            methodsToResume,
+            followUpMethods,
             generation: generation,
             shouldContinue: { [weak self] in
-              self?.eventQueue.isCoreActive ?? false
+              guard let self else {
+                return false
+              }
+              return sessionChanged
+                ? self.activeAppSessionID == sessionID
+                : self.eventQueue.isCoreActive
             }
           ) { [weak self] completedAll in
-            if let self, !completedAll, self.notifyGeneration == generation {
+            if let self,
+              restorePausedOnAbort,
+              !completedAll,
+              self.notifyGeneration == generation
+            {
               self.pausedByOverflow = true
             }
             done()

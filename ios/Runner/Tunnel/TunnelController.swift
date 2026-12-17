@@ -5,6 +5,9 @@ import os
 
 @MainActor
 final class TunnelController {
+  private static let appSessionID = UUID().uuidString
+  private static let appSessionHeaderPrefix = Data("flclash-session:".utf8)
+
   private let sharedStateStore: SharedStateStore
   private let managerStore: TunnelManagerStore
   private let coordinator: TunnelCoordinator
@@ -97,6 +100,18 @@ final class TunnelController {
     try await coordinator.reloadOnDemandRules()
   }
 
+  private static func wrapAppSession(_ data: Data) -> Data {
+    var framed = Data()
+    framed.reserveCapacity(
+      appSessionHeaderPrefix.count + appSessionID.utf8.count + 1 + data.count
+    )
+    framed.append(appSessionHeaderPrefix)
+    framed.append(contentsOf: appSessionID.utf8)
+    framed.append(UInt8(ascii: "\n"))
+    framed.append(data)
+    return framed
+  }
+
   func sendProviderMessage(_ data: Data) async throws -> String {
     let manager: NETunnelProviderManager?
     do {
@@ -119,7 +134,7 @@ final class TunnelController {
 
     return try await withCheckedThrowingContinuation { continuation in
       do {
-        try session.sendProviderMessage(data) { response in
+        try session.sendProviderMessage(Self.wrapAppSession(data)) { response in
           Task { @MainActor in
             guard let response,
               let message = String(data: response, encoding: .utf8)
