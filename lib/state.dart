@@ -17,6 +17,9 @@ class GlobalState {
   late final String appEnv;
   late final PackageInfo packageInfo;
   final isBackground = ValueNotifier<bool>(false);
+  int _foregroundRevision = 0;
+
+  int get foregroundRevision => _foregroundRevision;
   Function? updateCurrentDelayDebounce;
   late Measure measure;
   late CommonTheme theme;
@@ -70,6 +73,7 @@ class GlobalState {
   }
 
   void handleForeground() {
+    _foregroundRevision++;
     isBackground.value = false;
     debouncer.cancel(FunctionTag.background);
     throttler.call(

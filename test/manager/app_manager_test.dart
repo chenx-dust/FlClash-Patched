@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/app_manager.dart';
@@ -94,6 +96,71 @@ void main() {
       await tester.pump();
       expect(globalState.isBackground.value, isFalse);
 
+      debouncer.cancel(FunctionTag.background);
+      throttler.cancel(FunctionTag.foreground);
+    },
+  );
+
+  testWidgets(
+    'stale inactive check ignored when resumed or restored before completion',
+    (tester) async {
+      await pumpManager(tester);
+      if (!system.isDesktop) return;
+
+      var visibleCompleter = Completer<bool>();
+      var minimizedCompleter = Completer<bool>();
+      messenger.setMockMethodCallHandler(windowChannel, (call) {
+        return switch (call.method) {
+          'isVisible' => visibleCompleter.future,
+          'isMinimized' => minimizedCompleter.future,
+          _ => Future<Object?>.value(),
+        };
+      });
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      visibleCompleter.complete(false);
+      minimizedCompleter.complete(true);
+      await tester.pump();
+      expect(globalState.isBackground.value, isFalse);
+
+      visibleCompleter = Completer<bool>();
+      minimizedCompleter = Completer<bool>();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      globalState.handleForeground();
+      await tester.pump();
+      visibleCompleter.complete(false);
+      minimizedCompleter.complete(true);
+      await tester.pump();
+      expect(globalState.isBackground.value, isFalse);
+
+      visibleCompleter = Completer<bool>();
+      minimizedCompleter = Completer<bool>();
+      globalState.handleBackground();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      visibleCompleter.complete(true);
+      await tester.pump();
+      globalState.handleForeground();
+      await tester.pump();
+      minimizedCompleter.complete(true);
+      await tester.pump();
+      expect(globalState.isBackground.value, isFalse);
+
+      visibleCompleter = Completer<bool>();
+      minimizedCompleter = Completer<bool>();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      visibleCompleter.complete(false);
+      minimizedCompleter.complete(true);
+      await tester.pump();
+      expect(globalState.isBackground.value, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       debouncer.cancel(FunctionTag.background);
       throttler.cancel(FunctionTag.foreground);
     },

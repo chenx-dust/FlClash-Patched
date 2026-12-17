@@ -26,6 +26,21 @@ class AppStateManager extends ConsumerStatefulWidget {
 
 class _AppStateManagerState extends ConsumerState<AppStateManager>
     with WidgetsBindingObserver {
+  int _lifecycleRevision = 0;
+
+  void _handleBackgroundChanged() {
+    if (!globalState.isBackground.value) {
+      _lifecycleRevision++;
+    }
+  }
+
+  bool _isInactiveCurrent(int revision, int foregroundRevision) {
+    return mounted &&
+        revision == _lifecycleRevision &&
+        foregroundRevision == globalState.foregroundRevision &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.inactive;
+  }
+
   void _syncForegroundTickerSettings(AppSettingProps appSetting) {
     foregroundTicker.updateSettings(
       interval: Duration(seconds: appSetting.foregroundTickerInterval),
@@ -37,6 +52,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    globalState.isBackground.addListener(_handleBackgroundChanged);
     _syncForegroundTickerSettings(ref.read(appSettingProvider));
     ref.listenManual(
       appSettingProvider.select(
@@ -91,6 +107,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    globalState.isBackground.removeListener(_handleBackgroundChanged);
     debouncer.cancel(FunctionTag.background);
     throttler.cancel(FunctionTag.foreground);
     super.dispose();
@@ -98,12 +115,20 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
 
   @override
   Future<void> didChangeAppLifecycleState(AppLifecycleState state) async {
+    final revision = ++_lifecycleRevision;
     commonPrint.log('$state', logLevel: LogLevel.debug);
     switch (state) {
       case AppLifecycleState.inactive:
         if (system.isDesktop) {
+          final foregroundRevision = globalState.foregroundRevision;
           final isVisible = await windowManager.isVisible();
+          if (!_isInactiveCurrent(revision, foregroundRevision)) {
+            return;
+          }
           final isMinimized = await windowManager.isMinimized();
+          if (!_isInactiveCurrent(revision, foregroundRevision)) {
+            return;
+          }
           if (isVisible && !isMinimized) {
             if (ref
                 .read(appSettingProvider)

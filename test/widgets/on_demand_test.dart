@@ -31,9 +31,15 @@ class _TestLocationPermissions extends LocationPermissions {
   _TestLocationPermissions(this._initial);
 
   final WifiSsidPermission _initial;
+  int refreshCalls = 0;
 
   @override
   WifiSsidPermission build() => _initial;
+
+  @override
+  Future<void> refresh() async {
+    refreshCalls++;
+  }
 }
 
 class _TestBatteryOptimizationIgnored extends BatteryOptimizationIgnored {
@@ -343,6 +349,42 @@ void main() {
     expect(find.text('Location permission'), findsNothing);
     expect(find.bySemanticsLabel('Tap to authorize'), findsNothing);
   });
+
+  testWidgets(
+    'resuming refreshes location permission only when excludeSSIDs is empty',
+    (tester) async {
+      await pumpView(
+        tester,
+        permission: WifiSsidPermission.permanentlyDenied,
+        isAndroid: true,
+      );
+      final emptyNotifier =
+          container.read(locationPermissionsProvider.notifier)
+              as _TestLocationPermissions;
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(emptyNotifier.refreshCalls, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(emptyNotifier.refreshCalls, 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(emptyNotifier.refreshCalls, 1);
+
+      await pumpView(tester, ssids: ['Office'], isAndroid: true);
+      final nonEmptyNotifier =
+          container.read(locationPermissionsProvider.notifier)
+              as _TestLocationPermissions;
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(nonEmptyNotifier.refreshCalls, 0);
+    },
+  );
 }
 
 /// The view keys its shared selection notifier by [UniqueKeyStateMixin.key], so

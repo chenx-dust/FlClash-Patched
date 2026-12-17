@@ -22,9 +22,30 @@ class OnDemandView extends ConsumerStatefulWidget {
 }
 
 class _OnDemandViewState extends ConsumerState<OnDemandView>
-    with UniqueKeyStateMixin {
+    with UniqueKeyStateMixin, WidgetsBindingObserver {
   static const _authorizeButtonPadding = 12.0;
   static const _minAuthorizeButtonWidth = 80.0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (mounted &&
+        state == AppLifecycleState.resumed &&
+        ref.read(excludeSSIDsProvider).isEmpty) {
+      unawaited(ref.read(locationPermissionsProvider.notifier).refresh());
+    }
+  }
 
   bool get _isAndroid => widget.isAndroid ?? system.isAndroid;
 
