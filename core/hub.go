@@ -938,6 +938,10 @@ func handleSideLoadExternalProvider(providerName string, data []byte) *MethodErr
 	return nil
 }
 
+func shouldWriteSystemLog(level log.LogLevel) bool {
+	return level >= log.WARNING && level < log.SILENT
+}
+
 func startLogLocked() {
 	ctx, cancel := context.WithCancel(context.Background())
 	subscriber := log.Subscribe()
@@ -970,7 +974,9 @@ func startLogLocked() {
 					Payload:  logData.Payload,
 					Time:     time.Now().UnixMilli(),
 				}
-				writeSystemLog(logData.LogLevel.String(), logData.Payload)
+				if shouldWriteSystemLog(logData.LogLevel) {
+					writeSystemLog(logData.LogLevel.String(), logData.Payload)
+				}
 				logNotifyMu.Lock()
 				if !logNotifyEnabled {
 					cacheLog(stampedLog)

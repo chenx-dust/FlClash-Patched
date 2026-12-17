@@ -820,3 +820,21 @@ func TestHandleGetProxiesSeesAProviderUpdate(t *testing.T) {
 		t.Error("a proxy the refresh removed is still reported")
 	}
 }
+
+func TestShouldWriteSystemLog(t *testing.T) {
+	cases := []struct {
+		level log.LogLevel
+		want  bool
+	}{
+		{log.DEBUG, false},
+		{log.INFO, false},
+		{log.WARNING, true},
+		{log.ERROR, true},
+		{log.SILENT, false},
+	}
+	for _, tc := range cases {
+		if got := shouldWriteSystemLog(tc.level); got != tc.want {
+			t.Errorf("shouldWriteSystemLog(%v) = %v, want %v", tc.level, got, tc.want)
+		}
+	}
+}

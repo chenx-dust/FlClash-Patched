@@ -32,8 +32,9 @@ var (
 )
 
 type TunHandler struct {
-	listener *sing_tun.Listener
-	callback unsafe.Pointer
+	listener    *sing_tun.Listener
+	callback    unsafe.Pointer
+	uidPackages uidPackageCache
 
 	mu sync.RWMutex
 }
@@ -72,6 +73,7 @@ func (th *TunHandler) close() {
 
 func (th *TunHandler) clear() {
 	th.removeHook()
+	th.uidPackages.clear()
 	if th.listener != nil {
 		_ = th.listener.Close()
 	}
@@ -135,7 +137,12 @@ func (th *TunHandler) handleResolveProcess(source, target net.Addr) (int, string
 	if uid < 0 {
 		return -1, ""
 	}
-	return uid, resolvePackage(th.callback, uid)
+	if packageName, ok := th.uidPackages.get(uid); ok {
+		return uid, packageName
+	}
+	packageName := resolvePackage(th.callback, uid)
+	th.uidPackages.set(uid, packageName)
+	return uid, packageName
 }
 
 var (
