@@ -9,8 +9,8 @@ pub const TYPE_DATA: u8 = 0x03;
 pub const TYPE_ERROR: u8 = 0x04;
 
 pub const MAX_FRAME_SIZE: usize = 64 * 1024 * 1024;
-pub const IO_POLL_INTERVAL: Duration = Duration::from_millis(20);
 const MIN_WRITE_BACKOFF: Duration = Duration::from_millis(1);
+const MAX_WRITE_BACKOFF: Duration = Duration::from_millis(20);
 
 pub fn make_frame(ty: u8, payload: &[u8]) -> Vec<u8> {
     let mut frame = Vec::with_capacity(1 + payload.len());
@@ -77,7 +77,7 @@ fn write_all_interruptible(
                 // 20ms wait there parks the whole queue behind one frame, so
                 // back off from 1ms instead.
                 thread::sleep(backoff);
-                backoff = (backoff * 2).min(IO_POLL_INTERVAL);
+                backoff = (backoff * 2).min(MAX_WRITE_BACKOFF);
             }
             Err(e) => return Err(e),
         }
@@ -252,9 +252,9 @@ mod tests {
         let mut backoff = MIN_WRITE_BACKOFF;
         assert_eq!(backoff, Duration::from_millis(1));
         for _ in 0..10 {
-            backoff = (backoff * 2).min(IO_POLL_INTERVAL);
+            backoff = (backoff * 2).min(MAX_WRITE_BACKOFF);
         }
-        assert_eq!(backoff, IO_POLL_INTERVAL);
+        assert_eq!(backoff, MAX_WRITE_BACKOFF);
     }
 
     #[test]

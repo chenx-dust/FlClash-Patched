@@ -1,14 +1,12 @@
 use super::frame::{
-    self, FrameReader, IO_POLL_INTERVAL, TYPE_CONNECTED, TYPE_DATA, TYPE_DISCONNECTED, TYPE_ERROR,
-    TYPE_READY,
+    self, FrameReader, TYPE_CONNECTED, TYPE_DATA, TYPE_DISCONNECTED, TYPE_ERROR, TYPE_READY,
 };
-use super::platform;
+use super::platform::{self, Waker};
 use super::queue::{enqueue_message, MessageSender, MAX_PENDING_MESSAGES, SEND_QUEUE_TIMEOUT};
 use crate::frb_generated::StreamSink;
 use flutter_rust_bridge::for_generated::SseCodec;
 use interprocess::local_socket::prelude::*;
-use interprocess::local_socket::{GenericFilePath, ListenerNonblockingMode, ListenerOptions};
-use std::io;
+use interprocess::local_socket::{GenericFilePath, ListenerOptions};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -22,18 +20,18 @@ macro_rules! ipc_debug {
     };
 }
 
-const ACCEPT_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
-
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static LIFECYCLE: Mutex<()> = Mutex::new(());
 
 struct ServerState {
     sender: Option<MessageSender>,
+    waker: Option<Arc<Waker>>,
     handle: Option<thread::JoinHandle<()>>,
 }
 
 static STATE: Mutex<ServerState> = Mutex::new(ServerState {
     sender: None,
+    waker: None,
     handle: None,
 });
 
@@ -43,11 +41,14 @@ fn server_active() -> bool {
 
 fn stop_server_thread() -> Result<(), String> {
     RUNNING.store(false, Ordering::SeqCst);
-    let handle = {
+    let (waker, handle) = {
         let mut state = STATE.lock().map_err(|e| format!("Lock poisoned: {e}"))?;
         state.sender = None;
-        state.handle.take()
+        (state.waker.take(), state.handle.take())
     };
+    if let Some(waker) = waker {
+        waker.wake();
+    }
     if let Some(handle) = handle {
         handle
             .join()
@@ -64,16 +65,19 @@ pub fn restart_server(name: String, sink: StreamSink<Vec<u8>, SseCodec>) -> Resu
     stop_server_thread()?;
     platform::cleanup_socket(&name).map_err(|e| format!("Failed to remove stale socket: {e}"))?;
 
+    let waker = Arc::new(Waker::new().map_err(|e| format!("Failed to create IPC waker: {e}"))?);
+    let loop_waker = Arc::clone(&waker);
     RUNNING.store(true, Ordering::SeqCst);
     let handle = thread::Builder::new()
         .name("ipc-server".into())
-        .spawn(move || io_loop(name, sink))
+        .spawn(move || io_loop(name, sink, loop_waker))
         .map_err(|e| {
             RUNNING.store(false, Ordering::SeqCst);
             format!("Failed to spawn IPC server thread: {e}")
         })?;
 
     let mut state = STATE.lock().map_err(|e| format!("Lock poisoned: {e}"))?;
+    state.waker = Some(waker);
     state.handle = Some(handle);
     Ok(())
 }
@@ -105,13 +109,14 @@ fn finish_server(name: &str) {
     RUNNING.store(false, Ordering::SeqCst);
     if let Ok(mut state) = STATE.lock() {
         state.sender = None;
+        state.waker = None;
     }
     if let Err(e) = platform::cleanup_socket(name) {
         ipc_debug!("[IPC] cleanup socket failed: {e}");
     }
 }
 
-fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>) {
+fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, waker: Arc<Waker>) {
     let fs_name = match name.clone().to_fs_name::<GenericFilePath>() {
         Ok(name) => name,
         Err(e) => {
@@ -137,7 +142,7 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>) {
         return;
     }
 
-    if let Err(e) = listener.set_nonblocking(ListenerNonblockingMode::Accept) {
+    if let Err(e) = platform::configure_listener(&listener) {
         report_error(&sink, format!("listener nonblocking error: {e}"));
         finish_server(&name);
         return;
@@ -149,12 +154,9 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>) {
     }
 
     while server_active() {
-        let stream = match listener.accept() {
-            Ok(stream) => stream,
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                thread::sleep(ACCEPT_POLL_INTERVAL);
-                continue;
-            }
+        let stream = match platform::accept_stream(&listener, &waker) {
+            Ok(Some(stream)) => stream,
+            Ok(None) => continue,
             Err(e) => {
                 if server_active() {
                     report_error(&sink, format!("accept error: {e}"));
@@ -168,7 +170,7 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>) {
             continue;
         }
 
-        if let Err(e) = stream.set_nonblocking(true) {
+        if let Err(e) = platform::configure_stream(&stream) {
             report_error(&sink, format!("stream nonblocking error: {e}"));
             continue;
         }
@@ -201,13 +203,17 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>) {
         let (mut receiver, mut sender) = stream.split();
         let connection_running = Arc::new(AtomicBool::new(true));
         let writer_running = Arc::clone(&connection_running);
+        let writer_waker = Arc::clone(&waker);
         let writer = thread::spawn(move || {
             let mut error = None;
             let is_running = || writer_running.load(Ordering::SeqCst) && server_active();
             while is_running() {
-                match rx.recv_timeout(IO_POLL_INTERVAL) {
+                match rx.recv() {
                     Ok(data) => {
                         pending_bytes.fetch_sub(data.len(), Ordering::SeqCst);
+                        if !is_running() {
+                            break;
+                        }
                         if let Err(e) = frame::write_frame(&mut sender, &data, &is_running) {
                             if is_running() && !frame::is_expected_disconnect_error(&e) {
                                 error = Some(format!("write error: {e}"));
@@ -215,20 +221,39 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>) {
                             break;
                         }
                     }
-                    Err(mpsc::RecvTimeoutError::Timeout) => continue,
-                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    Err(mpsc::RecvError) => break,
                 }
             }
             writer_running.store(false, Ordering::SeqCst);
+            writer_waker.wake();
             error
         });
 
         let mut frame_reader = FrameReader::default();
+        #[cfg(windows)]
+        let mut pipe_reader = match platform::PipeReader::new(&mut receiver, &waker) {
+            Ok(reader) => reader,
+            Err(e) => {
+                report_error(&sink, format!("read event error: {e}"));
+                connection_running.store(false, Ordering::SeqCst);
+                if let Ok(mut state) = STATE.lock() {
+                    state.sender = None;
+                }
+                platform::cancel_pending_io(&receiver);
+                let _ = writer.join();
+                waker.clear();
+                if !server_active() {
+                    break;
+                }
+                if sink.add(frame::make_frame(TYPE_DISCONNECTED, &[])).is_err() {
+                    break;
+                }
+                continue;
+            }
+        };
         while connection_running.load(Ordering::SeqCst) && server_active() {
             #[cfg(windows)]
-            let poll_result = frame_reader.poll(&mut platform::PipeReader {
-                receiver: &mut receiver,
-            });
+            let poll_result = frame_reader.poll(&mut pipe_reader);
             #[cfg(not(windows))]
             let poll_result = frame_reader.poll(&mut receiver);
 
@@ -238,7 +263,20 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>) {
                         break;
                     }
                 }
-                Ok(None) => thread::sleep(IO_POLL_INTERVAL),
+                Ok(None) => {
+                    #[cfg(not(windows))]
+                    {
+                        if !connection_running.load(Ordering::SeqCst) || !server_active() {
+                            break;
+                        }
+                        if let Err(e) = platform::wait_readable_stream(&receiver, &waker) {
+                            if !frame::is_expected_disconnect_error(&e) && server_active() {
+                                report_error(&sink, format!("read wait error: {e}"));
+                            }
+                            break;
+                        }
+                    }
+                }
                 Err(e) => {
                     if !frame::is_expected_disconnect_error(&e) && server_active() {
                         ipc_debug!("[IPC] read error: {e}, raw={:?}", e.raw_os_error());
@@ -248,17 +286,24 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>) {
                 }
             }
         }
+        #[cfg(windows)]
+        drop(pipe_reader);
 
         connection_running.store(false, Ordering::SeqCst);
         if let Ok(mut state) = STATE.lock() {
             state.sender = None;
         }
+        platform::cancel_pending_io(&receiver);
         if let Ok(Some(message)) = writer.join() {
             if server_active() {
                 report_error(&sink, message);
             }
         }
-        if server_active() && sink.add(frame::make_frame(TYPE_DISCONNECTED, &[])).is_err() {
+        waker.clear();
+        if !server_active() {
+            break;
+        }
+        if sink.add(frame::make_frame(TYPE_DISCONNECTED, &[])).is_err() {
             break;
         }
     }
