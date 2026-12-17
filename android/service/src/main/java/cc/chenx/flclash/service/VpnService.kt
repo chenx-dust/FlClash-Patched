@@ -3,6 +3,7 @@ package cc.chenx.flclash.service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.ProxyInfo
 import android.os.Binder
 import android.os.Build
@@ -24,10 +25,13 @@ import java.util.concurrent.ConcurrentHashMap
 import android.net.VpnService as SystemVpnService
 
 class VpnService : SystemVpnService(), ManagedService {
-    private val modules = ServiceModules(this)
+    private val modules = ServiceModules(this, ::onUnderlyingNetworkChanged)
     private val binder = LocalBinder()
     private val tunLock = Any()
     private var tunRunning = false
+    private val underlyingNetworkLock = Any()
+    private var vpnEstablished = false
+    private var underlyingNetwork: Network? = null
 
     override fun onDestroy() {
         try {
@@ -125,9 +129,6 @@ class VpnService : SystemVpnService(), ManagedService {
             configureAccessControl(options)
             setSession(getString(CommonR.string.app_name))
             setBlocking(false)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                setMetered(false)
-            }
             if (options.allowBypass) {
                 allowBypass()
             }
@@ -143,6 +144,10 @@ class VpnService : SystemVpnService(), ManagedService {
             }
             establish()?.detachFd()
                 ?: error("VPN establishment was rejected by the system")
+        }
+        synchronized(underlyingNetworkLock) {
+            vpnEstablished = true
+            setUnderlyingNetworks(underlyingNetwork?.let { arrayOf(it) })
         }
         synchronized(tunLock) {
             tunRunning = true
@@ -285,7 +290,20 @@ class VpnService : SystemVpnService(), ManagedService {
         stopTunLocked()
     }
 
+    private fun onUnderlyingNetworkChanged(network: Network?) {
+        synchronized(underlyingNetworkLock) {
+            if (underlyingNetwork == network) return
+            underlyingNetwork = network
+            if (vpnEstablished) {
+                setUnderlyingNetworks(network?.let { arrayOf(it) })
+            }
+        }
+    }
+
     private fun stopTunLocked() {
+        synchronized(underlyingNetworkLock) {
+            vpnEstablished = false
+        }
         if (tunRunning) {
             Core.stopTun()
             tunRunning = false

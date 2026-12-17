@@ -1,6 +1,7 @@
 package cc.chenx.flclash.service.modules
 
 import android.app.Notification.FOREGROUND_SERVICE_IMMEDIATE
+import android.app.NotificationManager
 import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Intent
@@ -51,9 +52,19 @@ internal class NotificationModule(
     private val service: Service,
     private val scope: CoroutineScope,
 ) : ServiceModule {
+    private val notificationManager by lazy {
+        service.getSystemService<NotificationManager>()
+    }
+    private val stopPendingIntent by lazy {
+        QuickAction.STOP.quickIntent.toPendingIntent
+    }
+    private var stopped = false
+    private var lastShowStopAction: Boolean? = null
+    private var lastStopText: String? = null
+
     override fun start() {
         val initialParams = ServiceConfig.notificationParams.value.extended(service)
-        update(initialParams)
+        update(initialParams, promoteToForeground = true)
         scope.launch {
             var displayedParams = initialParams
             val screenFlow = service.receiveBroadcastFlow {
@@ -118,26 +129,34 @@ internal class NotificationModule(
         }
     }
 
-    private fun update(params: ExtendedNotificationParams) {
-        service.startForeground(
-            with(notificationBuilder) {
-                setContentTitle(params.title)
-                setContentText(params.contentText)
+    @Synchronized
+    private fun update(params: ExtendedNotificationParams, promoteToForeground: Boolean = false) {
+        if (stopped) return
+        val notification = with(notificationBuilder) {
+            setContentTitle(params.title)
+            setContentText(params.contentText)
+            if (params.showStopAction != lastShowStopAction || params.stopText != lastStopText) {
                 clearActions()
                 if (params.showStopAction) {
-                    addAction(
-                        0,
-                        params.stopText,
-                        QuickAction.STOP.quickIntent.toPendingIntent,
-                    )
+                    addAction(0, params.stopText, stopPendingIntent)
                 }
-                build()
-            },
-        )
+                lastShowStopAction = params.showStopAction
+                lastStopText = params.stopText
+            }
+            build()
+        }
+        if (promoteToForeground) {
+            service.startForeground(notification)
+        } else {
+            notificationManager?.notify(GlobalState.NOTIFICATION_ID, notification)
+        }
     }
 
+    @Synchronized
     @Suppress("DEPRECATION")
     override fun stop() {
+        if (stopped) return
+        stopped = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             service.stopForeground(STOP_FOREGROUND_REMOVE)
         } else {

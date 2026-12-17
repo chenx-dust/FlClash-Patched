@@ -1,6 +1,7 @@
 package cc.chenx.flclash.service.modules
 
 import android.app.Service
+import android.net.Network
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,7 +13,10 @@ internal interface ServiceModule {
     fun stop()
 }
 
-internal class ServiceModules(private val service: Service) {
+internal class ServiceModules(
+    private val service: Service,
+    private val onUnderlyingNetworkChanged: (Network?) -> Unit = {},
+) {
     private var scope: CoroutineScope? = null
     private var modules = emptyList<ServiceModule>()
 
@@ -23,7 +27,7 @@ internal class ServiceModules(private val service: Service) {
         val nextScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val nextModules = listOf(
             NotificationModule(service, nextScope),
-            NetworkObserveModule(service),
+            NetworkObserveModule(service, onUnderlyingNetworkChanged),
         )
         val startedModules = mutableListOf<ServiceModule>()
 

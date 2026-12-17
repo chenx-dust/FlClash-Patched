@@ -35,6 +35,7 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     private var activityBinding: ActivityPluginBinding? = null
     private var pendingPermissionResult: Result? = null
     private var rationaleBeforeRequest: Map<String, Boolean> = emptyMap()
+    @Volatile
     private var wifiNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private val wifiInfoByNetwork = ConcurrentHashMap<Network, WifiInfo>()
     private val pendingSsidResults = mutableListOf<Result>()
@@ -94,9 +95,6 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         connectivityManager = binding.applicationContext.getSystemService(
             Context.CONNECTIVITY_SERVICE,
         ) as? ConnectivityManager
-        if (hasForegroundLocation(binding.applicationContext)) {
-            registerWifiNetworkCallback()
-        }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -310,6 +308,7 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     }
 
     private fun currentSsid(): String? {
+        if (wifiInfoByNetwork.isEmpty()) return null
         val activeNetwork = connectivityManager?.activeNetwork
         val info = activeNetwork?.let(wifiInfoByNetwork::get)
             ?: wifiInfoByNetwork.values.firstOrNull()
@@ -325,7 +324,9 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
     private fun refreshWifiNetworkCallback() {
         unregisterWifiNetworkCallback()
-        registerWifiNetworkCallback()
+        if (pendingSsidResults.isNotEmpty() && !registerWifiNetworkCallback()) {
+            completePendingSsidResults(ssid = null)
+        }
     }
 
     private fun registerWifiNetworkCallback(): Boolean {
@@ -346,6 +347,7 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 network: Network,
                 capabilities: NetworkCapabilities,
             ) {
+                if (wifiNetworkCallback !== this) return
                 val wifiInfo = capabilities.transportInfo as? WifiInfo
                 if (wifiInfo == null) {
                     wifiInfoByNetwork.remove(network)
@@ -353,21 +355,31 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     wifiInfoByNetwork[network] = wifiInfo
                 }
                 currentSsid()?.let { ssid ->
+                    val self = this
                     mainHandler.post {
-                        completePendingSsidResults(ssid = ssid)
+                        if (wifiNetworkCallback === self) {
+                            completePendingSsidResults(ssid = ssid)
+                        }
                     }
                 }
             }
 
             override fun onLost(network: Network) {
+                if (wifiNetworkCallback !== this) return
                 wifiInfoByNetwork.remove(network)
             }
         }
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
+        wifiNetworkCallback = callback
         return runCatching { cm.registerNetworkCallback(request, callback) }
-            .onSuccess { wifiNetworkCallback = callback }
+            .onFailure {
+                if (wifiNetworkCallback === callback) {
+                    wifiNetworkCallback = null
+                }
+                wifiInfoByNetwork.clear()
+            }
             .isSuccess
     }
 
@@ -394,6 +406,7 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         }
         val results = pendingSsidResults.toList()
         pendingSsidResults.clear()
+        unregisterWifiNetworkCallback()
         results.forEach { result ->
             if (errorMessage == null) {
                 result.success(ssid)

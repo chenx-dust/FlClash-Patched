@@ -20,6 +20,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 private data class NetworkInfo(
     @Volatile var losingUntilMillis: Long = 0,
+    @Volatile var basePriority: Int? = null,
+    @Volatile var hasLinkProperties: Boolean = false,
     @Volatile var dnsList: List<InetAddress> = emptyList(),
     @Volatile var interfaceName: String = "",
     @Volatile var gateway: String = "",
@@ -28,7 +30,10 @@ private data class NetworkInfo(
         get() = if (losingUntilMillis > System.currentTimeMillis()) 10 else 0
 }
 
-internal class NetworkObserveModule(private val service: Service) : ServiceModule {
+internal class NetworkObserveModule(
+    private val service: Service,
+    private val onUnderlyingNetworkChanged: (Network?) -> Unit = {},
+) : ServiceModule {
 
     private val networkInfos = ConcurrentHashMap<Network, NetworkInfo>()
     private val connectivity by lazy {
@@ -38,6 +43,7 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
     private var currentDnsList = listOf<String>()
     private var currentInterfaceName = ""
     private var currentGateway = ""
+    private var currentUnderlyingNetwork: Network? = null
 
     private val request = NetworkRequest.Builder().apply {
         addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
@@ -50,8 +56,9 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            networkInfos[network] = NetworkInfo()
-            updateNetwork()
+            networkInfos[network] = NetworkInfo(
+                basePriority = resolveBasePriority(connectivity?.getNetworkCapabilities(network)),
+            )
         }
 
         override fun onLosing(network: Network, maxMsToLive: Int) {
@@ -77,6 +84,7 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
                 dnsList = linkProperties.dnsServers
                 interfaceName = linkProperties.interfaceName.orEmpty()
                 gateway = linkProperties.defaultIpv4Gateway()
+                hasLinkProperties = true
             }
             updateNetwork()
         }
@@ -87,10 +95,9 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
         connectivity?.registerNetworkCallback(request, callback)
     }
 
-    private fun networkPriority(entry: Map.Entry<Network, NetworkInfo>): Int {
-        val capabilities = connectivity?.getNetworkCapabilities(entry.key)
+    private fun resolveBasePriority(capabilities: NetworkCapabilities?): Int? {
+        if (capabilities == null) return null
         return when {
-            capabilities == null -> 100
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> 90
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> 0
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> 1
@@ -103,16 +110,30 @@ internal class NetworkObserveModule(private val service: Service) : ServiceModul
                 capabilities.hasTransport(TRANSPORT_SATELLITE) -> 5
 
             else -> 20
-        } + entry.value.priorityPenalty
+        }
+    }
+
+    private fun networkPriority(entry: Map.Entry<Network, NetworkInfo>): Int {
+        val base = entry.value.basePriority
+            ?: resolveBasePriority(connectivity?.getNetworkCapabilities(entry.key))
+                ?.also { entry.value.basePriority = it }
+            ?: 100
+        return base + entry.value.priorityPenalty
     }
 
     @Synchronized
     private fun updateNetwork() {
         val preferred = networkInfos.asSequence()
+            .filter { entry -> entry.value.hasLinkProperties }
             .minByOrNull(::networkPriority)
-            ?.value
-        updateDns(preferred?.dnsList.orEmpty())
-        updateDefaultRoute(preferred?.interfaceName.orEmpty(), preferred?.gateway.orEmpty())
+        val info = preferred?.value
+        updateDns(info?.dnsList.orEmpty())
+        updateDefaultRoute(info?.interfaceName.orEmpty(), info?.gateway.orEmpty())
+        val underlyingNetwork = preferred?.key
+        if (underlyingNetwork != currentUnderlyingNetwork) {
+            currentUnderlyingNetwork = underlyingNetwork
+            onUnderlyingNetworkChanged(underlyingNetwork)
+        }
     }
 
     private fun updateDns(servers: List<InetAddress>) {
