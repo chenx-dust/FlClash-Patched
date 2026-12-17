@@ -407,7 +407,7 @@ final class TrafficsProvider
   }
 }
 
-String _$trafficsHash() => r'1fea2cb24af6903156ffa46394a71d953092f33d';
+String _$trafficsHash() => r'9d2273c5101bb06aa99781c2e283b4a5390ac7ee';
 
 abstract class _$Traffics extends $Notifier<FixedList<Traffic>> {
   FixedList<Traffic> build();

@@ -142,6 +142,9 @@ class Bootstrap {
 
   Future<void> _initApp() async {
     unawaited(_container.read(systemActionProvider.notifier).updateTray());
+    if (_container.read(localIpProvider) == null) {
+      unawaited(_container.read(systemActionProvider.notifier).updateLocalIp());
+    }
     unawaited(_container.read(commonActionProvider.notifier).autoCheckUpdate());
     unawaited(
       autoLaunch?.updateStatus(

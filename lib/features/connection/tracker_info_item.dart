@@ -59,12 +59,19 @@ class TrackerInfoItem extends ConsumerWidget {
     onClickKeyword?.call(value);
   }
 
+  static bool shouldShowProcessIcon(
+    FindProcessMode mode, {
+    required bool isAndroid,
+  }) => mode != FindProcessMode.off && isAndroid;
+
   @override
   Widget build(BuildContext context, ref) {
     final showIcon = ref.watch(
       patchClashConfigProvider.select(
-        (state) =>
-            state.findProcessMode == FindProcessMode.always && system.isAndroid,
+        (state) => shouldShowProcessIcon(
+          state.findProcessMode,
+          isAndroid: system.isAndroid,
+        ),
       ),
     );
     return RecordListItem(

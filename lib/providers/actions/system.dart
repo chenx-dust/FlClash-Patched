@@ -171,6 +171,14 @@ class SystemAction extends _$SystemAction {
   Future<void> updateLocalIp() async {
     ref.read(localIpProvider.notifier).value = null;
     await Future.delayed(commonDuration);
-    ref.read(localIpProvider.notifier).value = await getLocalIpAddress();
+    if (!ref.mounted) return;
+    try {
+      final ip = await getLocalIpAddress();
+      if (!ref.mounted) return;
+      ref.read(localIpProvider.notifier).value = ip ?? '';
+    } catch (_) {
+      if (!ref.mounted) return;
+      ref.read(localIpProvider.notifier).value = '';
+    }
   }
 }

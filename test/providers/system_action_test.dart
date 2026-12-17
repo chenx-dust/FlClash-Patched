@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/app_ports.dart';
+import 'package:fl_clash/common/network.dart';
 import 'package:fl_clash/common/preferences.dart';
 import 'package:fl_clash/models/config.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/actions/system_exit.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -332,6 +334,20 @@ void main() {
       container.read(systemActionProvider.notifier).updateAutoLaunch();
 
       expect(container.read(appSettingProvider).autoLaunch, !before);
+    });
+
+    test('updateLocalIp resolves to empty string on empty or error', () async {
+      final previous = listNetworkInterfaces;
+      addTearDown(() => listNetworkInterfaces = previous);
+
+      listNetworkInterfaces = ({bool includeLoopback = false}) async => [];
+      await container.read(systemActionProvider.notifier).updateLocalIp();
+      expect(container.read(localIpProvider), '');
+
+      listNetworkInterfaces = ({bool includeLoopback = false}) async =>
+          throw StateError('offline');
+      await container.read(systemActionProvider.notifier).updateLocalIp();
+      expect(container.read(localIpProvider), '');
     });
   });
 }

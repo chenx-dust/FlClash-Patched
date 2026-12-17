@@ -1,15 +1,20 @@
+import 'package:fl_clash/core/controller.dart';
+import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/views.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../helpers/test_app.dart';
+
+class _MockCoreHandler extends Mock implements CoreHandlerInterface {}
 
 void main() {
   const logCount = 200;
@@ -233,5 +238,38 @@ void main() {
       controller.setLogs(logs.sublist(30, 130));
       expect(controller.value.logs, logs.sublist(30, 130));
     });
+  });
+
+  testWidgets('LogsView toggles log notifications with PageActivityScope', (
+    tester,
+  ) async {
+    final core = _MockCoreHandler();
+    when(core.startLogNotify).thenAnswer((_) async => const []);
+    when(core.stopLogNotify).thenReturn(null);
+    final scoped = ProviderContainer(
+      overrides: [
+        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
+      ],
+    );
+    addTearDown(scoped.dispose);
+    globalState.container = scoped;
+    globalState.isBackground.value = false;
+
+    Widget build(bool active) => UncontrolledProviderScope(
+      container: scoped,
+      child: TestApp(
+        child: PageActivityScope(isActive: active, child: const LogsView()),
+      ),
+    );
+
+    await tester.pumpWidget(build(false));
+    verifyNever(core.startLogNotify);
+
+    await tester.pumpWidget(build(true));
+    verify(core.startLogNotify).called(1);
+
+    await tester.pumpWidget(build(false));
+    verify(core.stopLogNotify).called(1);
   });
 }

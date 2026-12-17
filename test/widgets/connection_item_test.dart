@@ -1,3 +1,4 @@
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -258,5 +259,36 @@ void main() {
     expect(tile.bottom - button.bottom, lessThanOrEqualTo(16));
 
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('TrackerInfoItem shows process icon on Android unless off', () {
+    expect(
+      TrackerInfoItem.shouldShowProcessIcon(
+        FindProcessMode.strict,
+        isAndroid: true,
+      ),
+      isTrue,
+    );
+    expect(
+      TrackerInfoItem.shouldShowProcessIcon(
+        FindProcessMode.always,
+        isAndroid: true,
+      ),
+      isTrue,
+    );
+    expect(
+      TrackerInfoItem.shouldShowProcessIcon(
+        FindProcessMode.off,
+        isAndroid: true,
+      ),
+      isFalse,
+    );
+    expect(
+      TrackerInfoItem.shouldShowProcessIcon(
+        FindProcessMode.strict,
+        isAndroid: false,
+      ),
+      isFalse,
+    );
   });
 }

@@ -10,6 +10,26 @@ import 'package:yaml/yaml.dart';
 int _double(int value) => value * 2;
 
 void main() {
+  test('applyDefaultKeepAlive sets platform defaults without overriding', () {
+    final iosDefault = <String, dynamic>{};
+    applyDefaultKeepAlive(iosDefault, isIOS: true);
+    expect(iosDefault['disable-keep-alive'], isTrue);
+    expect(iosDefault.containsKey('keep-alive-idle'), isFalse);
+
+    final iosExplicit = <String, dynamic>{'disable-keep-alive': false};
+    applyDefaultKeepAlive(iosExplicit, isIOS: true);
+    expect(iosExplicit['disable-keep-alive'], isFalse);
+
+    final desktopDefault = <String, dynamic>{};
+    applyDefaultKeepAlive(desktopDefault, isIOS: false);
+    expect(desktopDefault['keep-alive-idle'], defaultKeepAliveIdle);
+    expect(desktopDefault.containsKey('disable-keep-alive'), isFalse);
+
+    final desktopExplicit = <String, dynamic>{'keep-alive-idle': 120};
+    applyDefaultKeepAlive(desktopExplicit, isIOS: false);
+    expect(desktopExplicit['keep-alive-idle'], 120);
+  });
+
   test('effectiveGeositeMatcher forces succinct only on iOS', () {
     expect(
       effectiveGeositeMatcher(configured: GeositeMatcher.mph, isIOS: true),

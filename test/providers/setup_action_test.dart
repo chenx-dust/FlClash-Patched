@@ -929,4 +929,36 @@ void main() {
       },
     );
   });
+
+  group('traffic polling gating', () {
+    test('skips updateTraffic off-dashboard unless macOS tray speed is on', () {
+      final commonAction =
+          container.read(commonActionProvider.notifier) as TestCommonAction;
+
+      container.read(currentPageLabelProvider.notifier).value =
+          PageLabel.proxies;
+      container
+          .read(vpnSettingProvider.notifier)
+          .update((state) => state.copyWith(networkSpeedNotification: false));
+      action.syncRunningState(true);
+      expect(commonAction.trafficUpdates, 0);
+
+      action.syncRunningState(false);
+      container
+          .read(vpnSettingProvider.notifier)
+          .update((state) => state.copyWith(networkSpeedNotification: true));
+      action.syncRunningState(true);
+      expect(commonAction.trafficUpdates, system.isMacOS ? 1 : 0);
+
+      action.syncRunningState(false);
+      container.read(currentPageLabelProvider.notifier).value =
+          PageLabel.dashboard;
+      container
+          .read(vpnSettingProvider.notifier)
+          .update((state) => state.copyWith(networkSpeedNotification: false));
+      action.syncRunningState(true);
+      expect(commonAction.trafficUpdates, system.isMacOS ? 2 : 1);
+      action.syncRunningState(false);
+    });
+  });
 }

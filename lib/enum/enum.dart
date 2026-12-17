@@ -261,7 +261,7 @@ enum DnsQueryInitiator { app, rule, direct, proxy, manual, other }
 
 enum InvokeMessageType { protect, process }
 
-enum FindProcessMode { always, off }
+enum FindProcessMode { always, strict, off }
 
 enum InterfaceNameMode { clear, follow, custom }
 

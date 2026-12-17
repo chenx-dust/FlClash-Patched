@@ -104,7 +104,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         if (system.isDesktop) {
           final isVisible = await windowManager.isVisible();
           final isMinimized = await windowManager.isMinimized();
-          if (isVisible || !isMinimized) {
+          if (isVisible && !isMinimized) {
             if (ref
                 .read(appSettingProvider)
                 .foregroundTickerIdleWhenUnfocused) {
@@ -113,12 +113,16 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
             break;
           }
         }
+        globalState.handleBackground();
+        break;
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
         globalState.handleBackground();
         break;
       case AppLifecycleState.resumed:
-        unawaited(ref.read(locationPermissionsProvider.notifier).refresh());
+        if (ref.read(excludeSSIDsProvider).isNotEmpty) {
+          unawaited(ref.read(locationPermissionsProvider.notifier).refresh());
+        }
         globalState.handleForeground();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
@@ -139,7 +143,9 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   Widget build(BuildContext context) {
     return Listener(
       onPointerHover: (_) {
-        render?.resume();
+        if (!globalState.isBackground.value) {
+          render?.resume();
+        }
       },
       child: widget.child,
     );

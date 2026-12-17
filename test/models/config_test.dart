@@ -691,7 +691,8 @@ void main() {
 
       expect(patch.mode, Mode.rule);
       expect(patch.logLevel, LogLevel.error);
-      expect(patch.findProcessMode, FindProcessMode.always);
+      expect(patch.findProcessMode, FindProcessMode.strict);
+      expect(const PatchClashConfig().findProcessMode, FindProcessMode.strict);
       expect(patch.interfaceNameMode, InterfaceNameMode.clear);
       expect(patch.geodataLoader, GeodataLoader.memconservative);
       expect(patch.geositeMatcher, GeositeMatcher.succinct);

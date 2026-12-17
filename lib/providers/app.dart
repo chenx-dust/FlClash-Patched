@@ -164,6 +164,11 @@ class Traffics extends _$Traffics with AutoDisposeNotifierMixin {
     if (!ref.mounted) {
       return;
     }
+    if (value.up == 0 &&
+        value.down == 0 &&
+        state.list.every((item) => item.up == 0 && item.down == 0)) {
+      return;
+    }
     this.value = state.append(value);
   }
 

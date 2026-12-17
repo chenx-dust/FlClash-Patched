@@ -53,6 +53,18 @@ GeositeMatcher effectiveGeositeMatcher({
   return isIOS ? GeositeMatcher.succinct : configured;
 }
 
+@visibleForTesting
+void applyDefaultKeepAlive(
+  Map<dynamic, dynamic> rawConfig, {
+  required bool isIOS,
+}) {
+  if (isIOS) {
+    rawConfig['disable-keep-alive'] ??= true;
+    return;
+  }
+  rawConfig['keep-alive-idle'] ??= defaultKeepAliveIdle;
+}
+
 Future<List<Group>> toGroupsTask(ComputeGroupsState data) async {
   return compute<ComputeGroupsState, List<Group>>(buildGroups, data);
 }
@@ -182,6 +194,7 @@ Future<({String yaml, String md5})> _makeRealProfileTask(
   rawConfig['port'] = 0;
   rawConfig['socks-port'] = 0;
   rawConfig['keep-alive-interval'] = realPatchConfig.keepAliveInterval;
+  applyDefaultKeepAlive(rawConfig, isIOS: system.isIOS);
   rawConfig['mixed-port'] = realPatchConfig.mixedPort;
   rawConfig['port'] = realPatchConfig.port;
   rawConfig['socks-port'] = realPatchConfig.socksPort;

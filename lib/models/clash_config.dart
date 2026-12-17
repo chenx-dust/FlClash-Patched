@@ -30,6 +30,7 @@ const defaultGeoXUrl = {
 
 const defaultMixedPort = 7890;
 const defaultKeepAliveInterval = 30;
+const defaultKeepAliveIdle = 600;
 const defaultTunMtu = 9000;
 
 const defaultBypassPrivateRouteAddress = [
@@ -683,10 +684,10 @@ abstract class PatchClashConfig with _$PatchClashConfig {
     @JsonKey(name: 'log-level', unknownEnumValue: LogLevel.error)
     LogLevel logLevel,
     @Default(false) bool ipv6,
-    @Default(FindProcessMode.always)
+    @Default(FindProcessMode.strict)
     @JsonKey(
       name: 'find-process-mode',
-      unknownEnumValue: FindProcessMode.always,
+      unknownEnumValue: FindProcessMode.strict,
     )
     FindProcessMode findProcessMode,
     @Default(InterfaceNameMode.clear)

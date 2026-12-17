@@ -44,9 +44,9 @@ class GlobalState {
       .read(patchClashConfigProvider.select((state) => state.globalUa))
       .takeFirstValid([packageInfo.ua]);
 
-  void _handleBackground() {
-    foregroundTicker.pause();
-    render?.pause();
+  static const _backgroundCleanupDelay = Duration(seconds: 5);
+
+  void _releaseBackgroundMemory() {
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
     WidgetsBinding.instance.handleMemoryPressure();
@@ -60,10 +60,12 @@ class GlobalState {
   void handleBackground() {
     isBackground.value = true;
     throttler.cancel(FunctionTag.foreground);
+    foregroundTicker.pause();
+    render?.pause();
     debouncer.call(
       FunctionTag.background,
-      _handleBackground,
-      duration: foregroundTicker.interval,
+      _releaseBackgroundMemory,
+      duration: _backgroundCleanupDelay,
     );
   }
 

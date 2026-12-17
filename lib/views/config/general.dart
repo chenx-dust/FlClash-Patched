@@ -477,9 +477,9 @@ class GeneralView extends ConsumerWidget {
       _clashToggle(
         title: (l) => l.findProcessMode,
         subtitle: (l) => l.findProcessModeDesc,
-        select: (state) => state.findProcessMode == FindProcessMode.always,
+        select: (state) => state.findProcessMode != FindProcessMode.off,
         update: (state, value) => state.copyWith(
-          findProcessMode: value ? FindProcessMode.always : FindProcessMode.off,
+          findProcessMode: value ? FindProcessMode.strict : FindProcessMode.off,
         ),
       ),
       _appSettingToggle(

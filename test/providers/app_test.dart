@@ -360,6 +360,28 @@ void main() {
       expect(notifications, 3);
       expect(container.read(trafficsProvider).length, 0);
     });
+
+    test('Traffics.addTraffic suppresses idle zero samples once flat', () {
+      container.read(trafficsProvider.notifier).value = FixedList(2);
+      var notifications = 0;
+      final subscription = container.listen(
+        trafficsProvider,
+        (_, _) => notifications++,
+      );
+      addTearDown(subscription.close);
+
+      final notifier = container.read(trafficsProvider.notifier);
+      notifier.addTraffic(const Traffic());
+      expect(notifications, 0);
+
+      notifier.addTraffic(const Traffic(up: 10));
+      notifier.addTraffic(const Traffic());
+      notifier.addTraffic(const Traffic());
+      expect(notifications, 3);
+
+      notifier.addTraffic(const Traffic());
+      expect(notifications, 3);
+    });
   });
 
   group('CheckIpNum provider', () {

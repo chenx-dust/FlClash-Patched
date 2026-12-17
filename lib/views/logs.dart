@@ -67,6 +67,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
   late final ScrollController _scrollController;
   late final CoreController _core;
   bool _logListening = false;
+  bool _isPageActive = true;
 
   @override
   void initState() {
@@ -79,6 +80,12 @@ class _LogsViewState extends ConsumerState<LogsView> {
     });
     ref.listenManual(coreStatusProvider, (_, _) => _syncListening());
     globalState.isBackground.addListener(_syncListening);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isPageActive = PageActivityScope.isActiveOf(context);
     _syncListening();
   }
 
@@ -114,7 +121,8 @@ class _LogsViewState extends ConsumerState<LogsView> {
   }
 
   void _syncListening() {
-    if (globalState.isBackground.value ||
+    if (!_isPageActive ||
+        globalState.isBackground.value ||
         ref.read(coreStatusProvider) != CoreStatus.connected) {
       _stopListening();
       return;

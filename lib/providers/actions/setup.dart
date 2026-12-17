@@ -85,9 +85,19 @@ class SetupAction extends _$SetupAction {
     foregroundTicker.register(_updateTickerTag, _refreshRunningState);
   }
 
+  bool get _shouldUpdateTraffic {
+    if (ref.read(currentPageLabelProvider) == PageLabel.dashboard) {
+      return true;
+    }
+    return system.isMacOS &&
+        ref.read(vpnSettingProvider).networkSpeedNotification;
+  }
+
   void _refreshRunningState() {
     _updateRunTime();
-    unawaited(ref.read(commonActionProvider.notifier).updateTraffic());
+    if (_shouldUpdateTraffic) {
+      unawaited(ref.read(commonActionProvider.notifier).updateTraffic());
+    }
   }
 
   void _updateRunTime() {
