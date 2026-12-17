@@ -11,8 +11,15 @@ final class NECoreEventQueue {
     category: "NECoreEventQueue"
   )
 
+  private let stateLock = NSLock()
   private var eventsSincePrune = 0
   private var coreActive = true
+
+  var isCoreActive: Bool {
+    stateLock.lock()
+    defer { stateLock.unlock() }
+    return coreActive
+  }
 
   init(
     sharedStateStore: PacketTunnelSharedStateStore,
@@ -23,6 +30,10 @@ final class NECoreEventQueue {
   }
 
   func start() {
+    stateLock.lock()
+    eventsSincePrune = 0
+    coreActive = true
+    stateLock.unlock()
     NECoreBridge.setEventListener { [weak self] event in
       guard let self,
         let event,
@@ -39,11 +50,13 @@ final class NECoreEventQueue {
   }
 
   func markCoreResponsive() {
+    stateLock.lock()
     coreActive = true
+    stateLock.unlock()
   }
 
   private func enqueue(_ event: Data) {
-    guard coreActive else {
+    guard isCoreActive else {
       return
     }
     guard let directory = eventQueueDirectory() else {
@@ -83,12 +96,18 @@ final class NECoreEventQueue {
     var files = eventFiles(in: directory)
     var overflowCount = files.count - maxEventQueueFiles
     var becameInactive = false
-    if overflowCount > 0 && coreActive {
-      coreActive = false
-      becameInactive = true
-      logger.warning(
-        "prune overflow=\(overflowCount, privacy: .public), set core inactive"
-      )
+    if overflowCount > 0 {
+      stateLock.lock()
+      if coreActive {
+        coreActive = false
+        becameInactive = true
+      }
+      stateLock.unlock()
+      if becameInactive {
+        logger.warning(
+          "prune overflow=\(overflowCount, privacy: .public), set core inactive"
+        )
+      }
     }
 
     while overflowCount > 0 && !files.isEmpty {
@@ -97,7 +116,7 @@ final class NECoreEventQueue {
     }
 
     if becameInactive, let onCoreInactive {
-      DispatchQueue.global(qos: .utility).async(execute: onCoreInactive)
+      onCoreInactive()
     }
   }
 

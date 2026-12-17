@@ -4,12 +4,25 @@ import WidgetKit
 import os
 
 final class PacketTunnelProvider: NEPacketTunnelProvider {
+  private struct NotifyOperation {
+    let run: (@escaping () -> Void) -> Void
+    let cancel: () -> Void
+  }
+
   private let sharedStateStore = PacketTunnelSharedStateStore()
   private let networkConfiguration = PacketTunnelNetworkConfiguration()
+  private let notifyQueue = DispatchQueue(
+    label: "\(PacketTunnelEnvironment.extensionBundleIdentifier).notify"
+  )
+  private var notifyGeneration: UInt64 = 0
+  private var desiredNotifyKinds: Set<NotifyKind> = []
+  private var pausedByOverflow = false
+  private var notifyOperationInFlight = false
+  private var pendingNotifyOperations: [NotifyOperation] = []
   private lazy var eventQueue = NECoreEventQueue(
     sharedStateStore: sharedStateStore
   ) { [weak self] in
-    self?.stopOrphanedNotifyStreams()
+    self?.handleCoreInactive()
   }
   private let logger = Logger(
     subsystem: PacketTunnelEnvironment.extensionBundleIdentifier,
@@ -21,6 +34,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     completionHandler: @escaping (Error?) -> Void
   ) {
     logger.info("startTunnel begin")
+    resetNotifyState()
     sharedStateStore.clearRunTime()
     reloadWidgets()
     guard let snapshot = sharedStateStore.loadVPNOptionsSnapshot() else {
@@ -119,6 +133,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     completionHandler: @escaping () -> Void
   ) {
     logger.info("stopTunnel reason=\(reason.rawValue, privacy: .public)")
+    resetNotifyState()
     sharedStateStore.clearRunTime()
     reloadWidgets()
     eventQueue.stop()
@@ -170,10 +185,27 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     )
     eventQueue.markCoreResponsive()
     guard let completionHandler else {
+      scheduleResumeNotifyIfNeeded()
       logger.warning("handleAppMessage ignored: missing completion handler")
       return
     }
+    if let action = notifyAction(for: messageData) {
+      handleNotifyMessage(
+        messageData,
+        action: action,
+        completionHandler: completionHandler
+      )
+      return
+    }
+    scheduleResumeNotifyIfNeeded()
+    invokeCoreMessage(messageData, completionHandler: completionHandler)
+  }
 
+  private func invokeCoreMessage(
+    _ messageData: Data,
+    completionHandler: @escaping (Data?) -> Void,
+    onComplete: (() -> Void)? = nil
+  ) {
     NECoreBridge.invokeMethod(messageData) { response in
       guard let response else {
         self.logger.warning("handleAppMessage empty core response")
@@ -184,12 +216,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             message: "empty core response"
           )
         )
+        onComplete?()
         return
       }
       self.logger.debug(
         "handleAppMessage response bytes=\(response.count, privacy: .public)"
       )
       completionHandler(response)
+      onComplete?()
     }
   }
 
@@ -222,17 +256,240 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     return object["id"] as? String
   }
 
-  private func stopOrphanedNotifyStreams() {
-    for method in ["stopLogNotify", "stopRequestNotify", "stopDnsNotify"] {
-      let payload: [String: Any] = [
-        "method": method,
-        "arguments": NSNull(),
-      ]
-      guard let data = try? JSONSerialization.data(withJSONObject: payload)
-      else {
-        continue
+  private func notifyAction(for messageData: Data) -> NotifyAction? {
+    guard
+      let object = try? JSONSerialization.jsonObject(with: messageData)
+        as? [String: Any]
+    else {
+      return nil
+    }
+    switch object["method"] as? String {
+    case "startLogNotify":
+      return .start(.log)
+    case "stopLogNotify":
+      return .stop(.log)
+    case "startRequestNotify":
+      return .start(.request)
+    case "stopRequestNotify":
+      return .stop(.request)
+    case "startDnsNotify":
+      return .start(.dns)
+    case "stopDnsNotify":
+      return .stop(.dns)
+    default:
+      return nil
+    }
+  }
+
+  private func resetNotifyState() {
+    notifyQueue.async { [weak self] in
+      guard let self else {
+        return
       }
-      NECoreBridge.invokeMethod(data) { _ in }
+      self.notifyGeneration &+= 1
+      self.desiredNotifyKinds.removeAll()
+      self.pausedByOverflow = false
+      let cancelled = self.pendingNotifyOperations
+      self.pendingNotifyOperations.removeAll()
+      for operation in cancelled {
+        operation.cancel()
+      }
+    }
+  }
+
+  private func enqueueNotifyOperation(
+    cancel: @escaping () -> Void = {},
+    run: @escaping (@escaping () -> Void) -> Void
+  ) {
+    notifyQueue.async { [weak self] in
+      guard let self else {
+        cancel()
+        return
+      }
+      self.pendingNotifyOperations.append(
+        NotifyOperation(run: run, cancel: cancel)
+      )
+      self.drainNotifyOperations()
+    }
+  }
+
+  private func drainNotifyOperations() {
+    guard !notifyOperationInFlight, !pendingNotifyOperations.isEmpty else {
+      return
+    }
+    let operation = pendingNotifyOperations.removeFirst()
+    notifyOperationInFlight = true
+    operation.run { [weak self] in
+      guard let self else {
+        return
+      }
+      self.notifyQueue.async {
+        self.notifyOperationInFlight = false
+        self.drainNotifyOperations()
+      }
+    }
+  }
+
+  private func handleCoreInactive() {
+    enqueueNotifyOperation { [weak self] done in
+      guard let self, !self.eventQueue.isCoreActive else {
+        done()
+        return
+      }
+      self.notifyGeneration &+= 1
+      let generation = self.notifyGeneration
+      self.pausedByOverflow = true
+      let methods = NotifyKind.allCases.map(\.stopMethod)
+      self.invokeNotifyMethodsSequentially(
+        methods,
+        generation: generation,
+        shouldContinue: { [weak self] in
+          guard let self else {
+            return false
+          }
+          return !self.eventQueue.isCoreActive
+        }
+      ) { _ in
+        done()
+      }
+    }
+  }
+
+  private func scheduleResumeNotifyIfNeeded() {
+    enqueueNotifyOperation { [weak self] done in
+      guard let self,
+        self.pausedByOverflow,
+        self.eventQueue.isCoreActive
+      else {
+        done()
+        return
+      }
+      self.notifyGeneration &+= 1
+      let generation = self.notifyGeneration
+      self.pausedByOverflow = false
+      let methods = NotifyKind.allCases
+        .filter { self.desiredNotifyKinds.contains($0) }
+        .map(\.startMethod)
+      self.invokeNotifyMethodsSequentially(
+        methods,
+        generation: generation,
+        shouldContinue: { [weak self] in
+          self?.eventQueue.isCoreActive ?? false
+        }
+      ) { [weak self] completedAll in
+        if let self, !completedAll, self.notifyGeneration == generation {
+          self.pausedByOverflow = true
+        }
+        done()
+      }
+    }
+  }
+
+  private func handleNotifyMessage(
+    _ messageData: Data,
+    action: NotifyAction,
+    completionHandler: @escaping (Data?) -> Void
+  ) {
+    enqueueNotifyOperation(
+      cancel: { [weak self] in
+        completionHandler(
+          self?.methodErrorResponse(
+            messageData: messageData,
+            code: "tunnel_stopped",
+            message: "tunnel stopped"
+          )
+        )
+      }
+    ) { [weak self] done in
+      guard let self else {
+        completionHandler(nil)
+        done()
+        return
+      }
+      self.notifyGeneration &+= 1
+      let generation = self.notifyGeneration
+      switch action {
+      case .start(let kind):
+        self.desiredNotifyKinds.insert(kind)
+      case .stop(let kind):
+        self.desiredNotifyKinds.remove(kind)
+      }
+      var methodsToResume: [String] = []
+      if self.pausedByOverflow && self.eventQueue.isCoreActive {
+        self.pausedByOverflow = false
+        methodsToResume = NotifyKind.allCases
+          .filter { self.desiredNotifyKinds.contains($0) && $0 != action.kind }
+          .map(\.startMethod)
+      }
+      self.invokeCoreMessage(messageData, completionHandler: completionHandler) {
+        [weak self] in
+        guard let self else {
+          done()
+          return
+        }
+        self.notifyQueue.async { [weak self] in
+          guard let self else {
+            done()
+            return
+          }
+          self.invokeNotifyMethodsSequentially(
+            methodsToResume,
+            generation: generation,
+            shouldContinue: { [weak self] in
+              self?.eventQueue.isCoreActive ?? false
+            }
+          ) { [weak self] completedAll in
+            if let self, !completedAll, self.notifyGeneration == generation {
+              self.pausedByOverflow = true
+            }
+            done()
+          }
+        }
+      }
+    }
+  }
+
+  private func invokeNotifyMethodsSequentially(
+    _ methods: [String],
+    generation: UInt64,
+    shouldContinue: @escaping () -> Bool,
+    completion: @escaping (Bool) -> Void
+  ) {
+    guard let method = methods.first else {
+      completion(true)
+      return
+    }
+    guard notifyGeneration == generation, shouldContinue() else {
+      completion(false)
+      return
+    }
+    let remaining = Array(methods.dropFirst())
+    let payload: [String: Any] = [
+      "method": method,
+      "arguments": NSNull(),
+    ]
+    guard let data = try? JSONSerialization.data(withJSONObject: payload) else {
+      invokeNotifyMethodsSequentially(
+        remaining,
+        generation: generation,
+        shouldContinue: shouldContinue,
+        completion: completion
+      )
+      return
+    }
+    NECoreBridge.invokeMethod(data) { [weak self] _ in
+      guard let self else {
+        completion(false)
+        return
+      }
+      self.notifyQueue.async {
+        self.invokeNotifyMethodsSequentially(
+          remaining,
+          generation: generation,
+          shouldContinue: shouldContinue,
+          completion: completion
+        )
+      }
     }
   }
 
@@ -244,6 +501,46 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
       ControlCenter.shared.reloadControls(
         ofKind: PacketTunnelEnvironment.widgetIdentifier
       )
+    }
+  }
+}
+
+private enum NotifyKind: CaseIterable, Hashable {
+  case log
+  case request
+  case dns
+
+  var startMethod: String {
+    switch self {
+    case .log:
+      return "startLogNotify"
+    case .request:
+      return "startRequestNotify"
+    case .dns:
+      return "startDnsNotify"
+    }
+  }
+
+  var stopMethod: String {
+    switch self {
+    case .log:
+      return "stopLogNotify"
+    case .request:
+      return "stopRequestNotify"
+    case .dns:
+      return "stopDnsNotify"
+    }
+  }
+}
+
+private enum NotifyAction {
+  case start(NotifyKind)
+  case stop(NotifyKind)
+
+  var kind: NotifyKind {
+    switch self {
+    case .start(let kind), .stop(let kind):
+      return kind
     }
   }
 }
