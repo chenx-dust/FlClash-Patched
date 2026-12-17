@@ -8,7 +8,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
   private let networkConfiguration = PacketTunnelNetworkConfiguration()
   private lazy var eventQueue = NECoreEventQueue(
     sharedStateStore: sharedStateStore
-  )
+  ) { [weak self] in
+    self?.stopOrphanedNotifyStreams()
+  }
   private let logger = Logger(
     subsystem: PacketTunnelEnvironment.extensionBundleIdentifier,
     category: "PacketTunnelProvider"
@@ -220,8 +222,24 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     return object["id"] as? String
   }
 
+  private func stopOrphanedNotifyStreams() {
+    for method in ["stopLogNotify", "stopRequestNotify", "stopDnsNotify"] {
+      let payload: [String: Any] = [
+        "method": method,
+        "arguments": NSNull(),
+      ]
+      guard let data = try? JSONSerialization.data(withJSONObject: payload)
+      else {
+        continue
+      }
+      NECoreBridge.invokeMethod(data) { _ in }
+    }
+  }
+
   private func reloadWidgets() {
-    WidgetCenter.shared.reloadAllTimelines()
+    WidgetCenter.shared.reloadTimelines(
+      ofKind: "\(PacketTunnelEnvironment.widgetIdentifier).Status"
+    )
     if #available(iOS 18.0, *) {
       ControlCenter.shared.reloadControls(
         ofKind: PacketTunnelEnvironment.widgetIdentifier

@@ -18,6 +18,7 @@ enum CoreRoute: Hashable {
 enum CoreNotificationKind: CaseIterable {
   case log
   case request
+  case dns
 
   var startMethod: String {
     switch self {
@@ -25,6 +26,8 @@ enum CoreNotificationKind: CaseIterable {
       return "startLogNotify"
     case .request:
       return "startRequestNotify"
+    case .dns:
+      return "startDnsNotify"
     }
   }
 
@@ -34,6 +37,8 @@ enum CoreNotificationKind: CaseIterable {
       return "stopLogNotify"
     case .request:
       return "stopRequestNotify"
+    case .dns:
+      return "stopDnsNotify"
     }
   }
 }
@@ -65,6 +70,7 @@ final class CoreNotificationCoordinator {
   private var desiredRoute = CoreRoute.app
   private var logSubscription: CoreNotificationSubscription?
   private var requestSubscription: CoreNotificationSubscription?
+  private var dnsSubscription: CoreNotificationSubscription?
   private var migrationTask: Task<Void, Never>?
   private var migrationRetryTask: Task<Void, Never>?
   private var migrationRetryCount = 0
@@ -95,6 +101,10 @@ final class CoreNotificationCoordinator {
       return .start(.request)
     case "stopRequestNotify":
       return .stop(.request)
+    case "startDnsNotify":
+      return .start(.dns)
+    case "stopDnsNotify":
+      return .stop(.dns)
     default:
       return nil
     }
@@ -439,6 +449,8 @@ final class CoreNotificationCoordinator {
       return logSubscription
     case .request:
       return requestSubscription
+    case .dns:
+      return dnsSubscription
     }
   }
 
@@ -451,6 +463,8 @@ final class CoreNotificationCoordinator {
       logSubscription = subscription
     case .request:
       requestSubscription = subscription
+    case .dns:
+      dnsSubscription = subscription
     }
   }
 
