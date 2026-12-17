@@ -207,6 +207,15 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, waker: Arc<Waker>)
         let writer = thread::spawn(move || {
             let mut error = None;
             let is_running = || writer_running.load(Ordering::SeqCst) && server_active();
+            #[cfg(windows)]
+            let mut pipe_writer = match platform::PipeWriter::new(&mut sender, &writer_waker) {
+                Ok(writer) => writer,
+                Err(e) => {
+                    writer_running.store(false, Ordering::SeqCst);
+                    writer_waker.wake();
+                    return Some(format!("write event error: {e}"));
+                }
+            };
             while is_running() {
                 match rx.recv() {
                     Ok(data) => {
@@ -214,7 +223,11 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, waker: Arc<Waker>)
                         if !is_running() {
                             break;
                         }
-                        if let Err(e) = frame::write_frame(&mut sender, &data, &is_running) {
+                        #[cfg(windows)]
+                        let write_result = frame::write_frame(&mut pipe_writer, &data, &is_running);
+                        #[cfg(not(windows))]
+                        let write_result = frame::write_frame(&mut sender, &data, &is_running);
+                        if let Err(e) = write_result {
                             if is_running() && !frame::is_expected_disconnect_error(&e) {
                                 error = Some(format!("write error: {e}"));
                             }
@@ -224,6 +237,8 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, waker: Arc<Waker>)
                     Err(mpsc::RecvError) => break,
                 }
             }
+            #[cfg(windows)]
+            drop(pipe_writer);
             writer_running.store(false, Ordering::SeqCst);
             writer_waker.wake();
             error
@@ -239,6 +254,7 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, waker: Arc<Waker>)
                 if let Ok(mut state) = STATE.lock() {
                     state.sender = None;
                 }
+                waker.wake();
                 platform::cancel_pending_io(&receiver);
                 let _ = writer.join();
                 waker.clear();
@@ -293,6 +309,7 @@ fn io_loop(name: String, sink: StreamSink<Vec<u8>, SseCodec>, waker: Arc<Waker>)
         if let Ok(mut state) = STATE.lock() {
             state.sender = None;
         }
+        waker.wake();
         platform::cancel_pending_io(&receiver);
         if let Ok(Some(message)) = writer.join() {
             if server_active() {

@@ -1,9 +1,11 @@
 use std::io;
 
 use interprocess::local_socket::traits::Listener as _;
+#[cfg(windows)]
+use interprocess::local_socket::SendHalf;
 use interprocess::local_socket::{Listener, ListenerOptions, RecvHalf, Stream};
 #[cfg(windows)]
-use std::io::Read;
+use std::io::{Read, Write};
 #[cfg(unix)]
 use std::os::unix::io::{AsFd, AsRawFd, FromRawFd, OwnedFd, RawFd};
 #[cfg(unix)]
@@ -19,7 +21,7 @@ use windows_sys::Win32::{
         ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_OPERATION_ABORTED,
         ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, HANDLE, WAIT_FAILED, WAIT_OBJECT_0,
     },
-    Storage::FileSystem::ReadFile,
+    Storage::FileSystem::{ReadFile, WriteFile},
     System::{
         Pipes::ConnectNamedPipe,
         Threading::{CreateEventW, ResetEvent, SetEvent, WaitForMultipleObjects, INFINITE},
@@ -456,6 +458,81 @@ impl Read for PipeReader<'_> {
             }
             Err(e) => normalize_pipe_read_error(e),
         }
+    }
+}
+
+#[cfg(windows)]
+pub struct PipeWriter<'a> {
+    sender: &'a mut SendHalf,
+    waker: &'a Waker,
+    event: OwnedHandle,
+}
+
+#[cfg(windows)]
+impl<'a> PipeWriter<'a> {
+    pub fn new(sender: &'a mut SendHalf, waker: &'a Waker) -> io::Result<Self> {
+        Ok(Self {
+            sender,
+            waker,
+            event: create_manual_reset_event()?,
+        })
+    }
+}
+
+#[cfg(windows)]
+impl Write for PipeWriter<'_> {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
+        let SendHalf::NamedPipe(pipe) = self.sender;
+        let handle = pipe.as_handle().as_raw_handle();
+        let len = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
+        let mut overlapped = OVERLAPPED {
+            hEvent: self.event.as_raw_handle(),
+            ..Default::default()
+        };
+        unsafe {
+            ResetEvent(self.event.as_raw_handle());
+        }
+        let ok = unsafe {
+            WriteFile(
+                handle,
+                buffer.as_ptr(),
+                len,
+                ptr::null_mut(),
+                &mut overlapped,
+            )
+        };
+        if ok != 0 {
+            let mut written = 0_u32;
+            if unsafe { GetOverlappedResult(handle, &overlapped, &mut written, 1) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            return Ok(written as usize);
+        }
+        let err = io::Error::last_os_error();
+        if err.raw_os_error() != Some(ERROR_IO_PENDING as i32) {
+            return Err(err);
+        }
+        match unsafe {
+            wait_overlapped(
+                handle,
+                &overlapped,
+                self.event.as_raw_handle(),
+                self.waker.as_raw_handle(),
+            )
+        } {
+            Ok(written) => Ok(written as usize),
+            Err(e) if e.raw_os_error() == Some(ERROR_OPERATION_ABORTED as i32) => {
+                Err(io::ErrorKind::Interrupted.into())
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
     }
 }
 

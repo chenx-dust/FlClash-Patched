@@ -271,6 +271,38 @@ mod tests {
     }
 
     #[test]
+    fn write_frame_stops_after_interrupted_write_when_stopped() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        struct InterruptingWriter<'a> {
+            running: &'a AtomicBool,
+            calls: usize,
+        }
+
+        impl Write for InterruptingWriter<'_> {
+            fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+                self.calls += 1;
+                self.running.store(false, Ordering::SeqCst);
+                Err(io::ErrorKind::Interrupted.into())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let running = AtomicBool::new(true);
+        let mut writer = InterruptingWriter {
+            running: &running,
+            calls: 0,
+        };
+        let err =
+            write_frame(&mut writer, b"payload", &|| running.load(Ordering::SeqCst)).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::Interrupted);
+        assert_eq!(writer.calls, 1);
+    }
+
+    #[test]
     fn expected_disconnect_errors_are_not_reported() {
         for kind in [
             io::ErrorKind::UnexpectedEof,
