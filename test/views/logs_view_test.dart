@@ -131,7 +131,9 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(Scrollable).first),
     );
-    await gesture.moveBy(const Offset(0, 300));
+    await gesture.moveBy(const Offset(0, -400));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 400));
     await tester.pump();
 
     expect(hintFinder(), findsOneWidget);

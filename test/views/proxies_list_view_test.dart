@@ -98,7 +98,7 @@ void main() {
 
       final scrollable = find.byType(Scrollable).first;
       final gesture = await tester.startGesture(tester.getCenter(scrollable));
-      await gesture.moveBy(const Offset(0, -100));
+      await gesture.moveBy(const Offset(0, -400));
       await tester.pump();
 
       expect(find.byKey(hintKey), findsOneWidget);
@@ -143,8 +143,8 @@ void main() {
       expect(find.byKey(hintKey), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byKey(hintKey), findsNothing);
       await tester.pumpAndSettle();
+      expect(find.byKey(hintKey), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math';
 
 import 'package:fl_clash/common/common.dart';
@@ -13,6 +14,12 @@ import 'text.dart';
 const _thumbThickness = 6.0;
 const _fabZoneGap = 8.0;
 const _hintMaxWidth = 280.0;
+const _hintScrollThreshold = 320.0;
+const _hintScrollWindow = Duration(milliseconds: 300);
+const _hintFadeInDuration = animateDuration;
+// Matches Material Scrollbar's default timeToFade (600ms) and fadeDuration (300ms).
+const _hintHideDelay = Duration(milliseconds: 600);
+const _hintFadeDuration = commonDuration;
 
 class CommonScrollBar extends StatelessWidget {
   final ScrollController? controller;
@@ -60,12 +67,14 @@ class CommonScrollBar extends StatelessWidget {
 class FloatingScrollbar extends StatefulWidget {
   final ScrollController controller;
   final String Function(double fraction) hintBuilder;
+  final DateTime Function()? now;
   final Widget child;
 
   const FloatingScrollbar({
     super.key,
     required this.controller,
     required this.hintBuilder,
+    @visibleForTesting this.now,
     required this.child,
   });
 
@@ -73,18 +82,43 @@ class FloatingScrollbar extends StatefulWidget {
   State<FloatingScrollbar> createState() => _FloatingScrollbarState();
 }
 
-class _FloatingScrollbarState extends State<FloatingScrollbar> {
+class _FloatingScrollbarState extends State<FloatingScrollbar>
+    with SingleTickerProviderStateMixin {
+  final _scrollbarKey = GlobalKey();
+  late final AnimationController _fadeController;
+  late final CurvedAnimation _fadeAnimation;
+  final ListQueue<({DateTime time, double delta})> _scrollSamples = ListQueue();
+  var _windowDelta = 0.0;
   var _shown = false;
+  var _isUserDragActive = false;
+  var _isPointerScroll = false;
+  var _isThumbPointerDown = false;
   var _pillHeight = 0.0;
+  String? _lastLabel;
+  var _lastTop = 0.0;
   Timer? _hideTimer;
 
   @override
   void initState() {
     super.initState();
+    _fadeController = AnimationController(vsync: this)
+      ..addStatusListener(_handleFadeStatus);
+    _fadeAnimation = CurvedAnimation(
+      parent: _fadeController,
+      curve: Easing.standard,
+      reverseCurve: const FlippedCurve(Curves.fastOutSlowIn),
+    );
     // Scroll notifications only fire on scroll activity; lazy lists also
     // refine maxScrollExtent during layout, which moves the thumb without
     // any notification. The position listener covers both.
     widget.controller.addListener(_syncPosition);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _fadeController.duration = context.motionDuration(_hintFadeInDuration);
+    _fadeController.reverseDuration = context.motionDuration(_hintFadeDuration);
   }
 
   @override
@@ -93,6 +127,9 @@ class _FloatingScrollbarState extends State<FloatingScrollbar> {
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_syncPosition);
       widget.controller.addListener(_syncPosition);
+      _scrollSamples.clear();
+      _windowDelta = 0.0;
+      _isUserDragActive = false;
     }
   }
 
@@ -100,7 +137,18 @@ class _FloatingScrollbarState extends State<FloatingScrollbar> {
   void dispose() {
     _hideTimer?.cancel();
     widget.controller.removeListener(_syncPosition);
+    _fadeAnimation.dispose();
+    _fadeController.dispose();
     super.dispose();
+  }
+
+  void _handleFadeStatus(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed &&
+        !_shown &&
+        mounted &&
+        _lastLabel != null) {
+      setState(() => _lastLabel = null);
+    }
   }
 
   void _syncPosition() {
@@ -109,34 +157,148 @@ class _FloatingScrollbarState extends State<FloatingScrollbar> {
     }
   }
 
+  void _show({required bool immediate}) {
+    _hideTimer?.cancel();
+    _scrollSamples.clear();
+    _windowDelta = 0.0;
+    if (immediate || _fadeController.duration == Duration.zero) {
+      _fadeController.value = 1.0;
+    } else if (_fadeController.status != AnimationStatus.forward &&
+        _fadeController.status != AnimationStatus.completed) {
+      unawaited(_fadeController.forward());
+    }
+    if (!_shown) {
+      setState(() => _shown = true);
+    }
+  }
+
   // Deferred so transient ScrollEndNotifications mid-gesture do not blink
   // the pill off and on.
   void _scheduleHide() {
     _hideTimer?.cancel();
     if (!_shown) return;
-    _hideTimer = Timer(const Duration(milliseconds: 500), () {
-      if (mounted) {
-        setState(() => _shown = false);
+    _hideTimer = Timer(_hintHideDelay, _hide);
+  }
+
+  void _hide() {
+    if (!mounted) return;
+    if (_fadeController.reverseDuration == Duration.zero) {
+      _fadeController.value = 0.0;
+      setState(() {
+        _shown = false;
+        _lastLabel = null;
+      });
+      return;
+    }
+    setState(() => _shown = false);
+    unawaited(_fadeController.reverse());
+  }
+
+  bool _recordScrollDelta(double delta) {
+    if (delta == 0) return false;
+    final now = (widget.now ?? DateTime.now)();
+    while (_scrollSamples.isNotEmpty &&
+        now.difference(_scrollSamples.first.time) > _hintScrollWindow) {
+      _windowDelta -= _scrollSamples.removeFirst().delta;
+    }
+    if (_scrollSamples.isEmpty) {
+      _windowDelta = 0.0;
+    }
+    _scrollSamples.addLast((time: now, delta: delta));
+    _windowDelta += delta;
+    return _windowDelta.abs() >= _hintScrollThreshold;
+  }
+
+  bool _isPointerOnThumb(PointerDownEvent event) {
+    final root = _scrollbarKey.currentContext;
+    if (root == null) return false;
+    var hit = false;
+    void visit(Element element) {
+      if (hit) return;
+      final renderObject = element.renderObject;
+      if (renderObject is RenderCustomPaint &&
+          renderObject.foregroundPainter is ScrollbarPainter) {
+        final painter = renderObject.foregroundPainter! as ScrollbarPainter;
+        final local = renderObject.globalToLocal(event.position);
+        hit = painter.hitTestOnlyThumbInteractive(local, event.kind);
+        return;
       }
-    });
+      element.visitChildren(visit);
+    }
+
+    root.visitChildElements(visit);
+    return hit;
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    _isThumbPointerDown = _isPointerOnThumb(event);
+  }
+
+  void _handlePointerUpOrCancel(PointerEvent _) {
+    _isThumbPointerDown = false;
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
+      _isPointerScroll = true;
+      scheduleMicrotask(() => _isPointerScroll = false);
+    }
+  }
+
+  bool _isDrivenScroll() {
+    if (!widget.controller.hasClients) return false;
+    // ScrollPosition.beginActivity switches from a fling to DrivenScrollActivity
+    // without emitting ScrollEnd/ScrollStart.
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    return widget.controller.position.activity is DrivenScrollActivity;
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
     if (notification is ScrollEndNotification) {
+      _isUserDragActive = false;
       _scheduleHide();
       return false;
     }
-    // Only user drags arm the hint; programmatic animateTo must not flash it.
-    final isUserDrag = switch (notification) {
-      ScrollStartNotification(:final dragDetails) => dragDetails != null,
-      ScrollUpdateNotification(:final dragDetails) => dragDetails != null,
-      _ => false,
-    };
-    if (isUserDrag) {
-      _hideTimer?.cancel();
-      if (!_shown) {
-        setState(() => _shown = true);
+    if (notification is ScrollStartNotification) {
+      if (notification.dragDetails != null) {
+        _isUserDragActive = true;
+        if (_shown) {
+          _hideTimer?.cancel();
+        } else if (_isThumbPointerDown || _lastLabel != null) {
+          _show(immediate: true);
+        }
+      } else if (!_isPointerScroll) {
+        _isUserDragActive = false;
       }
+      return false;
+    }
+    if (notification is ScrollUpdateNotification) {
+      if (notification.dragDetails != null) {
+        _isUserDragActive = true;
+      } else if (!_isPointerScroll && _isDrivenScroll()) {
+        _isUserDragActive = false;
+        return false;
+      }
+      if (!_isUserDragActive && !_isPointerScroll) {
+        return false;
+      }
+      if (_shown) {
+        _hideTimer?.cancel();
+        return false;
+      }
+      if (_isThumbPointerDown || _lastLabel != null) {
+        _show(immediate: true);
+        return false;
+      }
+      final delta = notification.scrollDelta ?? 0.0;
+      if (_recordScrollDelta(delta)) {
+        _show(immediate: false);
+      }
+      return false;
+    }
+    if (notification is OverscrollNotification && _shown) {
+      _hideTimer?.cancel();
     }
     return false;
   }
@@ -203,33 +365,52 @@ class _FloatingScrollbarState extends State<FloatingScrollbar> {
               label = widget.hintBuilder(fraction);
             }
           }
+          final visible = label != null && label.isNotEmpty;
+          if (visible) {
+            _lastLabel = label;
+            _lastTop = top;
+          } else if (_shown) {
+            _lastLabel = null;
+          }
+          final displayLabel = _lastLabel;
           return Stack(
             children: [
-              CommonScrollBar(
-                controller: widget.controller,
-                child: widget.child,
+              Listener(
+                onPointerDown: _handlePointerDown,
+                onPointerUp: _handlePointerUpOrCancel,
+                onPointerCancel: _handlePointerUpOrCancel,
+                onPointerSignal: _handlePointerSignal,
+                child: CommonScrollBar(
+                  key: _scrollbarKey,
+                  controller: widget.controller,
+                  child: widget.child,
+                ),
               ),
-              if (label != null && label.isNotEmpty)
+              if (displayLabel != null)
                 Positioned(
                   right: 12,
-                  top: top,
+                  top: _lastTop,
                   child: FractionalTranslation(
                     translation: const Offset(0, -0.5),
                     child: IgnorePointer(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: max(
-                            0.0,
-                            min(constraints.maxWidth - 24, _hintMaxWidth),
+                      child: FadeTransition(
+                        key: const ValueKey('scrollbarHintFade'),
+                        opacity: _fadeAnimation,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: max(
+                              0.0,
+                              min(constraints.maxWidth - 24, _hintMaxWidth),
+                            ),
                           ),
-                        ),
-                        child: _MeasureSize(
-                          onChanged: (size) {
-                            if (mounted && size.height != _pillHeight) {
-                              setState(() => _pillHeight = size.height);
-                            }
-                          },
-                          child: _ScrollbarHintPill(label: label),
+                          child: _MeasureSize(
+                            onChanged: (size) {
+                              if (mounted && size.height != _pillHeight) {
+                                setState(() => _pillHeight = size.height);
+                              }
+                            },
+                            child: _ScrollbarHintPill(label: displayLabel),
+                          ),
                         ),
                       ),
                     ),

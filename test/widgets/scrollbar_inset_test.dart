@@ -3,8 +3,9 @@ import 'package:fl_clash/widgets/inherited.dart';
 import 'package:fl_clash/widgets/scroll.dart';
 import 'package:fl_clash/widgets/sheet.dart';
 import 'package:fl_clash/widgets/text.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';
 
@@ -129,7 +130,7 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(Scrollable)),
     );
-    await gesture.moveBy(const Offset(0, -40));
+    await gesture.moveBy(const Offset(0, -400));
     await tester.pump();
 
     final scrollable = tester.getRect(find.byType(Scrollable));
@@ -170,7 +171,7 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(Scrollable)),
     );
-    await gesture.moveBy(const Offset(0, -40));
+    await gesture.moveBy(const Offset(0, -400));
     await tester.pump();
 
     expect(find.byKey(const ValueKey('scrollbarHintPill')), findsNothing);
@@ -211,7 +212,7 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(Scrollable)),
       );
-      await gesture.moveBy(const Offset(0, -40));
+      await gesture.moveBy(const Offset(0, -400));
       await tester.pump();
 
       final pill = find.byKey(const ValueKey('scrollbarHintPill'));
@@ -225,6 +226,318 @@ void main() {
 
       await gesture.up();
       await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
     },
   );
+
+  double hintOpacity(WidgetTester tester) => tester
+      .widget<FadeTransition>(find.byKey(const ValueKey('scrollbarHintFade')))
+      .opacity
+      .value;
+
+  Widget buildFloatingList(
+    ScrollController controller, {
+    String Function(double)? hintBuilder,
+    DateTime Function()? now,
+    bool disableAnimations = false,
+  }) {
+    Widget child = SizedBox(
+      width: 300,
+      height: 400,
+      child: FloatingScrollbar(
+        controller: controller,
+        now: now,
+        hintBuilder: hintBuilder ?? (_) => 'item',
+        child: ListView.builder(
+          controller: controller,
+          itemCount: 100,
+          itemBuilder: (_, index) =>
+              SizedBox(height: 40, child: Text('$index')),
+        ),
+      ),
+    );
+    if (disableAnimations) {
+      child = MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: child,
+      );
+    }
+    return TestApp(child: Center(child: child));
+  }
+
+  testWidgets('the hint fades in on threshold, then fades out and unmounts', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildFloatingList(controller, now: tester.binding.clock.now),
+    );
+    await tester.pumpAndSettle();
+
+    final pill = find.byKey(const ValueKey('scrollbarHintPill'));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(Scrollable)),
+    );
+    await gesture.moveBy(const Offset(0, -400));
+    await tester.pump();
+    expect(pill, findsOneWidget);
+    expect(hintOpacity(tester), 0.0);
+
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(hintOpacity(tester), inExclusiveRange(0.0, 1.0));
+
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(hintOpacity(tester), 1.0);
+
+    await gesture.up();
+    await tester.pump();
+
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(pill, findsOneWidget);
+    expect(hintOpacity(tester), 1.0);
+
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(pill, findsOneWidget);
+    expect(find.text('item'), findsOneWidget);
+    expect(hintOpacity(tester), inExclusiveRange(0.0, 1.0));
+
+    await tester.pumpAndSettle();
+    expect(pill, findsNothing);
+  });
+
+  testWidgets('a small drag mid-fade restores the hint immediately', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildFloatingList(controller, now: tester.binding.clock.now),
+    );
+    await tester.pumpAndSettle();
+
+    final pill = find.byKey(const ValueKey('scrollbarHintPill'));
+    final firstGesture = await tester.startGesture(
+      tester.getCenter(find.byType(Scrollable)),
+    );
+    await firstGesture.moveBy(const Offset(0, -400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    await firstGesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(pill, findsOneWidget);
+    expect(hintOpacity(tester), inExclusiveRange(0.0, 1.0));
+
+    final secondGesture = await tester.startGesture(
+      tester.getCenter(find.byType(Scrollable)),
+    );
+    await secondGesture.moveBy(const Offset(0, -20));
+    await tester.pump();
+    expect(pill, findsOneWidget);
+    expect(hintOpacity(tester), 1.0);
+
+    await secondGesture.up();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(pill, findsNothing);
+  });
+
+  testWidgets('the hint skips fades when disableAnimations is true', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildFloatingList(
+        controller,
+        now: tester.binding.clock.now,
+        disableAnimations: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final pill = find.byKey(const ValueKey('scrollbarHintPill'));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(Scrollable)),
+    );
+    await gesture.moveBy(const Offset(0, -400));
+    await tester.pump();
+    expect(pill, findsOneWidget);
+    expect(hintOpacity(tester), 1.0);
+
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(pill, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(pill, findsNothing);
+  });
+
+  testWidgets('below-threshold drag does not show the hint', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildFloatingList(controller, now: tester.binding.clock.now),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(Scrollable)),
+    );
+    await gesture.moveBy(const Offset(0, -100));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('scrollbarHintPill')), findsNothing);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('slow drags outside the 300ms window do not accumulate', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildFloatingList(controller, now: tester.binding.clock.now),
+    );
+    await tester.pumpAndSettle();
+
+    final center = tester.getCenter(find.byType(Scrollable));
+    final first = await tester.startGesture(center);
+    await first.moveBy(const Offset(0, -200));
+    await tester.pump();
+    await first.up();
+
+    await tester.pump(const Duration(milliseconds: 350));
+
+    final second = await tester.startGesture(center);
+    await second.moveBy(const Offset(0, -200));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('scrollbarHintPill')), findsNothing);
+
+    await second.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('back-and-forth jitter within 300ms does not show the hint', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildFloatingList(controller, now: tester.binding.clock.now),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(Scrollable)),
+    );
+    await gesture.moveBy(const Offset(0, -200));
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, 200));
+    await tester.pump(const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, -200));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('scrollbarHintPill')), findsNothing);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('mouse wheel scrolling past the threshold shows the hint', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildFloatingList(controller, now: tester.binding.clock.now),
+    );
+    await tester.pumpAndSettle();
+
+    final pill = find.byKey(const ValueKey('scrollbarHintPill'));
+    final center = tester.getCenter(find.byType(Scrollable));
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(center));
+
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 120)));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(pill, findsNothing);
+
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 120)));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(pill, findsNothing);
+
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 120)));
+    await tester.pump();
+    expect(pill, findsOneWidget);
+    expect(hintOpacity(tester), 0.0);
+
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(hintOpacity(tester), 1.0);
+
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(pill, findsNothing);
+  });
+
+  testWidgets(
+    'dragging the scrollbar thumb shows the hint immediately',
+    variant: _desktop,
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        buildFloatingList(controller, now: tester.binding.clock.now),
+      );
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(find.byType(Scrollable));
+      final thumbPoint = Offset(rect.right - 4, rect.top + 20);
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(gesture.removePointer);
+      await gesture.addPointer(location: thumbPoint);
+      await gesture.moveTo(thumbPoint);
+      await tester.pumpAndSettle();
+
+      await gesture.down(thumbPoint);
+      await gesture.moveBy(const Offset(0, 10));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('scrollbarHintPill')), findsOneWidget);
+      expect(hintOpacity(tester), 1.0);
+
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('animateTo interrupting a short fling does not show the hint', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildFloatingList(controller, now: tester.binding.clock.now),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.byType(Scrollable), const Offset(0, -100), 600);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.byKey(const ValueKey('scrollbarHintPill')), findsNothing);
+
+    final animation = controller.animateTo(
+      1500,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.linear,
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('scrollbarHintPill')), findsNothing);
+
+    await tester.pumpAndSettle();
+    await animation;
+    expect(find.byKey(const ValueKey('scrollbarHintPill')), findsNothing);
+  });
 }
