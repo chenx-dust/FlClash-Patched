@@ -403,22 +403,30 @@ void main() {
 
     final banner = find.byKey(const ValueKey('access-status-banner'));
     expect(banner, findsOneWidget);
+    final enabledColorScheme = Theme.of(tester.element(banner)).colorScheme;
     final enabledMaterial = tester.widget<Material>(banner);
-    expect(
-      enabledMaterial.color,
-      Theme.of(tester.element(banner)).colorScheme.surface,
+    final enabledHeight = tester.getSize(banner).height;
+    final enabledText = tester.widget<Text>(
+      find.descendant(of: banner, matching: find.byType(Text)).first,
     );
+    expect(enabledMaterial.color, enabledColorScheme.surface);
+    expect(enabledText.style?.color, enabledColorScheme.onSurface);
+    expect(enabledHeight, greaterThanOrEqualTo(52));
 
     await teardownView(tester);
     seedAccessControl(const AccessControlProps(enable: false));
     await pumpAccessView(tester);
 
+    final disabledColorScheme = Theme.of(tester.element(banner)).colorScheme;
     final disabledMaterial = tester.widget<Material>(banner);
-    expect(
-      disabledMaterial.color,
-      Theme.of(tester.element(banner)).colorScheme.surfaceContainerLow,
+    final disabledHeight = tester.getSize(banner).height;
+    final disabledText = tester.widget<Text>(
+      find.descendant(of: banner, matching: find.byType(Text)).first,
     );
-    expect(find.widgetWithText(FilledButton, 'Turn on'), findsOneWidget);
+    expect(disabledMaterial.color, disabledColorScheme.surface);
+    expect(disabledText.style?.color, disabledColorScheme.onSurface);
+    expect(disabledHeight, enabledHeight);
+    expect(find.widgetWithText(FilledButton, 'Turn on'), findsNothing);
 
     await teardownView(tester);
   });

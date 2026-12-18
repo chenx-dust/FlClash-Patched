@@ -434,68 +434,64 @@ class _AccessViewState extends ConsumerState<AccessView> {
         : appLocalizations.accessControlNotAllowDesc;
     return Material(
       key: const ValueKey('access-status-banner'),
-      color: enable ? colorScheme.surface : colorScheme.surfaceContainerLow,
+      color: colorScheme.surface,
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: colorScheme.outlineVariant)),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            spacing: 12,
-            children: [
-              if (!enable)
-                Icon(Symbols.info, color: colorScheme.onSurfaceVariant),
-              Expanded(
-                child: Text(
-                  describe,
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    color: enable
-                        ? colorScheme.onSurface
-                        : colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              if (!enable)
-                CommonMinFilledButtonTheme(
-                  child: FilledButton.tonal(
-                    onPressed: () => _handleToggle(true),
-                    child: Text(appLocalizations.turnOn),
-                  ),
-                )
-              else
-                DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: colorScheme.secondaryContainer,
-                    shape: AppShape.full,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 4,
-                      children: [
-                        Text(
-                          appLocalizations.selected,
-                          style: context.textTheme.labelLarge?.copyWith(
-                            color: colorScheme.onSecondaryContainer,
-                          ),
-                        ),
-                        Text(
-                          '$count',
-                          style: context.textTheme.labelLarge?.copyWith(
-                            color: colorScheme.onSecondaryContainer,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              spacing: 12,
+              children: [
+                if (!enable)
+                  Icon(Symbols.info, color: colorScheme.onSurfaceVariant),
+                Expanded(
+                  child: Text(
+                    describe,
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurface,
                     ),
                   ),
                 ),
-            ],
+                if (enable)
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: colorScheme.secondaryContainer,
+                      shape: AppShape.full,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          Text(
+                            appLocalizations.selected,
+                            style: context.textTheme.labelLarge?.copyWith(
+                              color: colorScheme.onSecondaryContainer,
+                            ),
+                          ),
+                          Text(
+                            '$count',
+                            style: context.textTheme.labelLarge?.copyWith(
+                              color: colorScheme.onSecondaryContainer,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
