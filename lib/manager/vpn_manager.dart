@@ -12,11 +12,13 @@ class VpnManager extends ConsumerStatefulWidget {
   final Widget child;
   final Future<VpnOptions?> Function()? readActiveOptions;
   final ValueListenable<TunnelState>? tunnelState;
+  final bool? isAndroid;
 
   const VpnManager({
     super.key,
     this.readActiveOptions,
     this.tunnelState,
+    this.isAndroid,
     required this.child,
   });
 
@@ -37,6 +39,11 @@ class _VpnContainerState extends ConsumerState<VpnManager>
     _tunnelState = widget.tunnelState ?? service?.tunnelState;
     _tunnelState?.addListener(_scheduleCheck);
     ref.listenManual(vpnOptionsProvider, (prev, next) {
+      if (prev != null &&
+          next != null &&
+          _normalizeOptions(prev) == _normalizeOptions(next)) {
+        return;
+      }
       if (prev != next) {
         _scheduleCheck();
       }
@@ -51,6 +58,32 @@ class _VpnContainerState extends ConsumerState<VpnManager>
   void _scheduleCheck() {
     _check = null;
     debouncer.call(this, _checkOptions);
+  }
+
+  bool get _isAndroid => widget.isAndroid ?? system.isAndroid;
+
+  // Android drops access-control UI fields and Apple-only keys on JSON round-trip.
+  VpnOptions _normalizeOptions(VpnOptions options) {
+    final accessControl = options.accessControlProps;
+    final normalized = options.copyWith(
+      accessControlProps: AccessControlProps(
+        enable: accessControl.enable,
+        mode: accessControl.mode,
+        acceptList: accessControl.acceptList,
+        rejectList: accessControl.rejectList,
+      ),
+    );
+    if (!_isAndroid) return normalized;
+    return normalized.copyWith(
+      recvMsgX: true,
+      sendMsgX: true,
+      includeAllNetworks: false,
+      excludeLocalNetworks: true,
+      excludeAPNs: true,
+      excludeCellularServices: true,
+      enforceRoutes: false,
+      excludeDeviceCommunication: true,
+    );
   }
 
   // Mid-restart, native still reports the run being torn down.
@@ -73,12 +106,14 @@ class _VpnContainerState extends ConsumerState<VpnManager>
       }
       final options = ref.read(vpnOptionsProvider);
       if (active == null || options == null) return;
-      if (options == active) {
+      final comparableOptions = _normalizeOptions(options);
+      final comparableActive = _normalizeOptions(active);
+      if (comparableOptions == comparableActive) {
         _lastNotifiedOptions = null;
         return;
       }
-      if (options == _lastNotifiedOptions) return;
-      _lastNotifiedOptions = options;
+      if (comparableOptions == _lastNotifiedOptions) return;
+      _lastNotifiedOptions = comparableOptions;
       dialogs.showNotifier(
         currentAppLocalizations.vpnConfigChangeDetected,
         level: MessageLevel.warning,
